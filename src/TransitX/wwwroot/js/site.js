@@ -1,0 +1,132 @@
+// Small progressive enhancements shared by every page. Each handler is delegated from the
+// document, so it keeps working after Blazor enhanced navigation and interactive renders.
+(() => {
+    const root = document.documentElement;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    // Scroll reveal: [data-reveal] elements fade up once they enter the viewport.
+    const observer = "IntersectionObserver" in window
+        ? new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.classList.add("is-visible");
+                observer.unobserve(entry.target);
+            }
+        }, { rootMargin: "0px 0px -6% 0px", threshold: 0.12 })
+        : null;
+
+    // On narrow windows the portal menu starts closed; it opens again when the window widens.
+    const narrow = matchMedia("(max-width: 900px)");
+    narrow.addEventListener("change", () =>
+        document.querySelectorAll(".portal-menu").forEach(menu => menu.open = !narrow.matches));
+
+    let pending = false;
+    function scan() {
+        pending = false;
+        document.querySelectorAll(".portal-menu:not([data-menu-ready])").forEach(menu => {
+            menu.setAttribute("data-menu-ready", "");
+            if (narrow.matches) menu.open = false;
+        });
+
+        if (!observer || reducedMotion.matches) {
+            root.classList.remove("js-reveal");
+            return;
+        }
+
+        root.classList.add("js-reveal");
+        document.querySelectorAll("[data-reveal]:not(.is-visible):not([data-observed])").forEach(element => {
+            element.setAttribute("data-observed", "");
+            observer.observe(element);
+        });
+    }
+
+    function queueScan() {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(scan);
+    }
+
+    scan();
+    document.addEventListener("DOMContentLoaded", queueScan);
+    new MutationObserver(queueScan).observe(root, { childList: true, subtree: true });
+
+    // Dropdowns built from <details data-dismissable> close on an outside click or Escape.
+    document.addEventListener("click", event => {
+        document.querySelectorAll("details[data-dismissable][open]").forEach(menu => {
+            if (!menu.contains(event.target)) menu.open = false;
+        });
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        document.querySelectorAll("details[data-dismissable][open]").forEach(menu => {
+            menu.open = false;
+            menu.querySelector("summary")?.focus();
+        });
+    });
+
+    // Forms with data-confirm="dialog-id" ask in that <dialog> before they submit.
+    document.addEventListener("submit", event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+        if (form.dataset.confirmed === "true") {
+            delete form.dataset.confirmed;
+            return;
+        }
+
+        const dialog = document.getElementById(form.dataset.confirm);
+        if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") return;
+        event.preventDefault();
+        document.querySelectorAll("details[data-dismissable][open]").forEach(menu => menu.open = false);
+        dialog.returnValue = "";
+        dialog.onclose = () => {
+            if (dialog.returnValue !== "accept") return;
+            form.dataset.confirmed = "true";
+            form.requestSubmit();
+        };
+        dialog.showModal();
+        dialog.querySelector("[data-dialog-cancel]")?.focus();
+    }, true);
+
+    document.addEventListener("click", event => {
+        const action = event.target.closest("[data-dialog-accept], [data-dialog-cancel]");
+        if (action) {
+            action.closest("dialog")?.close(action.hasAttribute("data-dialog-accept") ? "accept" : "cancel");
+            return;
+        }
+
+        // A click on the backdrop of an open dialog dismisses it.
+        if (event.target instanceof HTMLDialogElement && event.target.open) {
+            const box = event.target.getBoundingClientRect();
+            const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+            if (outside) event.target.close("cancel");
+        }
+    });
+
+    // Password fields: the eye button shows or hides the characters.
+    document.addEventListener("click", event => {
+        const button = event.target.closest("[data-password-toggle]");
+        if (!button) return;
+        const input = document.getElementById(button.getAttribute("aria-controls"));
+        if (!input) return;
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", String(show));
+        button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        input.focus({ preventScroll: true });
+    });
+
+    // Hide revealed passwords again before submitting, so password managers treat them correctly.
+    document.addEventListener("submit", event => {
+        event.target.querySelectorAll?.("input[data-password-input]").forEach(input => input.type = "password");
+        event.target.querySelectorAll?.("[data-password-toggle]").forEach(button => {
+            button.setAttribute("aria-pressed", "false");
+            button.setAttribute("aria-label", "Show password");
+        });
+    });
+
+    // The public header gains a shadow once the page scrolls.
+    const markScroll = () => root.classList.toggle("is-scrolled", scrollY > 8);
+    addEventListener("scroll", markScroll, { passive: true });
+    markScroll();
+})();

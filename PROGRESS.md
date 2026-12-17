@@ -112,3 +112,11 @@
 - The PostgreSQL schema keeps its internal name `tracksure` so the existing migrations and data stay valid. The Supabase project and the GitHub repository keep their existing names.
 - The product is a browser application only. The documentation now describes narrow-window layouts as browser layouts.
 - Verified the Release build with zero warnings and errors and all 55 tests against Supabase.
+
+## Interface redesign
+
+- Restyled the site after the "Vehicle Transport Service Website Landing Page" reference: off-white paper, near-black ink, amber actions, blue section markers, heavy headings and rounded photo cards. Dark mode uses the same amber accent on a near-black surface.
+- The landing page now has a photo hero with a faded "On time" headline, an about collage, a dark how-it-works band, feature tiles, photo portal cards and a join banner. Sign-in, signup and dashboard headers use role-specific photos.
+- `js/site.js` adds scroll reveals, closes menus on an outside click or Escape, asks for confirmation before signing out, toggles password visibility and collapses the portal menu on narrow windows. Content stays visible without JavaScript and with reduced motion.
+- The portal shell has a dark icon sidebar and a top bar with the theme toggle and an account menu showing the picture, name, email and role. The password change moved from My profile to the new Settings page, which also offers Light, Dark and Match device themes.
+- Verified the Release build with zero warnings and all 59 tests against Supabase. Checked the landing page in both themes at 1280 pixels, the sign-in eye toggle, the account menu, the sign-out confirmation and its cancel action, Settings, My profile, and the dashboard and landing page at 375 pixels without horizontal overflow.

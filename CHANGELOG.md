@@ -1,5 +1,15 @@
 # Changelog
 
+## Interface redesign
+
+- Redesigned every page in a warm off-white, ink and amber style based on a transport landing page reference, with matching dark colours.
+- Rebuilt the landing page with a photo hero, an about section, how-it-works steps, feature tiles, portal cards and a join banner. Added ten licensed photographs; see [Image credits](IMAGE_CREDITS.md).
+- Added entrance, scroll, hover and route animations that respect the reduced-motion setting.
+- Added an account menu with My profile, Settings and Log out, and a confirmation before signing out.
+- Added a show-password button to every password field.
+- Added a Settings page with Light, Dark and Match device themes and the password change form.
+- Replaced the phone-width bottom tab bar with a collapsible web menu.
+
 ## Rename to TransitX
 
 - Renamed the product from TrackSure AU to TransitX across the interface, logo, documentation, solution, projects and namespaces.

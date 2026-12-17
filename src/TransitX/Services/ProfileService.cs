@@ -138,7 +138,7 @@ public sealed class ProfileService(
         var initialsTag = $"\"i{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(initials)))[..16]}\"";
         if (Matches(ifNoneMatch, initialsTag)) return new Avatar(initialsTag, "", null);
         return new Avatar(initialsTag, "image/svg+xml", Encoding.UTF8.GetBytes($"""
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#6045ac"/><text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI, system-ui, sans-serif" font-size="25" font-weight="700" fill="#ffffff">{SecurityElement.Escape(initials)}</text></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#14151d"/><text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI, system-ui, sans-serif" font-size="25" font-weight="700" fill="#f6a609">{SecurityElement.Escape(initials)}</text></svg>
             """));
     }
 

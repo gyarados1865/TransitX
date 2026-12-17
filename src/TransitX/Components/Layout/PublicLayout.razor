@@ -5,14 +5,28 @@
         <a class="entry-brand" href="/" aria-label="TransitX home">
             <BrandLogo />
         </a>
-        <nav aria-label="Public navigation">
+        <nav class="entry-nav" aria-label="Public navigation">
+            <a href="/#about">About</a>
+            <a href="/#how">How it works</a>
+            <a href="/#features">Features</a>
             <a href="/account-access">Account help</a>
+        </nav>
+        <div class="entry-header-actions">
             <ThemeToggle />
             <AuthorizeView>
                 <Authorized><a class="btn btn-primary" href="/dashboard">My dashboard</a></Authorized>
-                <NotAuthorized><a class="btn btn-primary" href="/#portals">Get started</a></NotAuthorized>
+                <NotAuthorized><a class="btn btn-primary" href="/#portals">Sign in</a></NotAuthorized>
             </AuthorizeView>
-        </nav>
+        </div>
     </header>
     @Body
+    <footer class="entry-footer">
+        <div class="entry-footer-inner">
+            <div>
+                <BrandLogo />
+                <p>Campus transport for Air University, Islamabad: routes, stops, trips and attendance in one place.</p>
+            </div>
+            <p class="entry-footer-meta">Air University, E-9, Islamabad<br />© @DateTime.UtcNow.Year TransitX</p>
+        </div>
+    </footer>
 </div>

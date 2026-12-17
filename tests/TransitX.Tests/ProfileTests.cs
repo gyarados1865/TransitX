@@ -48,7 +48,7 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
     }
 
     [DatabaseFact]
-    public async Task MembersManageTheirOwnDetailsPictureAndPassword()
+    public async Task MembersManageTheirProfilePictureAndPassword()
     {
         using var client = CreateClient();
         await using var scope = application.Services.CreateAsyncScope();
@@ -71,7 +71,10 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
             Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
 
             var page = await client.GetStringAsync("/profile");
-            Assert.Contains("Profile settings", page);
+            Assert.Contains("My profile", page);
+            Assert.Contains("href=\"/settings\"", page);
+            Assert.Contains("data-confirm=\"logout-dialog\"", page);
+            Assert.Contains("id=\"logout-dialog\"", page);
             Assert.Contains("Profile Test Member", page);
             Assert.Contains("href=\"/profile\"", page);
             var token = HiddenInput(page, "__RequestVerificationToken");
@@ -115,13 +118,16 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
             Assert.Equal(("Renamed Member", "0300 1234567"), (user.FullName, user.PhoneNumber));
 
             var newPassword = $"Next!{Guid.NewGuid():N}7b";
+            var settings = await client.GetStringAsync("/settings");
+            Assert.Contains("data-theme-set=\"system\"", settings);
+            Assert.Contains("data-password-toggle", settings);
             using var wrongCurrent = await PostPasswordAsync(client, token, password + "x", newPassword);
             Assert.Equal(HttpStatusCode.OK, wrongCurrent.StatusCode);
             Assert.Contains("The current password is incorrect.", await wrongCurrent.Content.ReadAsStringAsync());
 
             using var changed = await PostPasswordAsync(client, token, password, newPassword);
             Assert.Equal(HttpStatusCode.Redirect, changed.StatusCode);
-            Assert.EndsWith("/profile?saved=password", changed.Headers.Location!.OriginalString);
+            Assert.EndsWith("/settings?saved=password", changed.Headers.Location!.OriginalString);
             using var stillSignedIn = await client.GetAsync("/profile");
             Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
 
@@ -160,10 +166,10 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
     }
 
     private static Task<HttpResponseMessage> PostPasswordAsync(HttpClient client, string token, string current, string next) =>
-        client.PostAsync("/profile", new FormUrlEncodedContent(
+        client.PostAsync("/settings", new FormUrlEncodedContent(
         [
             new("__RequestVerificationToken", token),
-            new("_handler", "profile-password"),
+            new("_handler", "settings-password"),
             new("PasswordForm.Current", current),
             new("PasswordForm.New", next),
             new("PasswordForm.Confirm", next)

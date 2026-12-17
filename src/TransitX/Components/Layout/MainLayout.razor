@@ -2,51 +2,87 @@
 
 <AuthorizeView>
     <Authorized>
+        @{
+            var user = context.User;
+            var portal = user.IsInRole(PortalRoles.Admin) ? "admin" : user.IsInRole(PortalRoles.Driver) ? "driver" : "student";
+            var roleName = portal switch { "admin" => "Administrator", "driver" => "Driver", _ => "Student" };
+            var email = user.Identity?.Name ?? "";
+            var name = user.FindFirst(PortalClaimsFactory.FullNameClaim)?.Value ?? email;
+        }
         <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
-        <div class="portal-shell" data-portal="@(context.User.IsInRole(PortalRoles.Admin) ? "admin" : context.User.IsInRole(PortalRoles.Driver) ? "driver" : "student")">
+        <div class="portal-shell" data-portal="@portal">
             <aside class="portal-sidebar">
                 <a class="portal-brand" href="/dashboard" aria-label="TransitX dashboard">
                     <BrandLogo />
                 </a>
                 <details class="portal-menu" open>
-                    <summary>Navigation</summary>
+                    <summary><Icon Name="menu" Size="18" /> Menu</summary>
                     <nav aria-label="Portal navigation">
-                        <AuthorizeView Roles="@PortalRoles.Admin" Context="adminState">
-                            <NavLink href="/admin" Match="NavLinkMatch.All">Dashboard</NavLink>
-                            <NavLink href="/admin/students">Students</NavLink>
-                            <NavLink href="/admin/drivers">Drivers</NavLink>
-                            <NavLink href="/admin/buses">Buses</NavLink>
-                            <NavLink href="/admin/routes">Routes</NavLink>
-                            <NavLink href="/admin/schedules">Schedules</NavLink>
-                            <NavLink href="/admin/trips">Trips</NavLink>
-                            <NavLink href="/admin/attendance">Attendance</NavLink>
-                            <NavLink href="/admin/registrations">Signup requests</NavLink>
-                        </AuthorizeView>
-                        <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">
-                            <NavLink href="/driver" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
-                            <NavLink href="/driver/trips"><span class="portal-nav-icon" aria-hidden="true">↗</span> Assigned trips</NavLink>
-                        </AuthorizeView>
-                        <AuthorizeView Roles="@PortalRoles.Student" Context="studentState">
-                            <NavLink href="/student" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
-                            <NavLink href="/student/attendance"><span class="portal-nav-icon" aria-hidden="true">✓</span> Attendance</NavLink>
-                        </AuthorizeView>
+                        <span class="portal-nav-caption">@roleName portal</span>
+                        @switch (portal)
+                        {
+                            case "admin":
+                                <NavLink href="/admin" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
+                                <NavLink href="/admin/registrations"><Icon Name="user-plus" /> Signup requests</NavLink>
+                                <NavLink href="/admin/students"><Icon Name="student" /> Students</NavLink>
+                                <NavLink href="/admin/drivers"><Icon Name="steering" /> Drivers</NavLink>
+                                <NavLink href="/admin/buses"><Icon Name="bus" /> Buses</NavLink>
+                                <NavLink href="/admin/routes"><Icon Name="route" /> Routes</NavLink>
+                                <NavLink href="/admin/schedules"><Icon Name="calendar" /> Schedules</NavLink>
+                                <NavLink href="/admin/trips"><Icon Name="trips" /> Trips</NavLink>
+                                <NavLink href="/admin/attendance"><Icon Name="attendance" /> Attendance</NavLink>
+                                break;
+                            case "driver":
+                                <NavLink href="/driver" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
+                                <NavLink href="/driver/trips"><Icon Name="trips" /> Assigned trips</NavLink>
+                                break;
+                            default:
+                                <NavLink href="/student" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
+                                <NavLink href="/student/attendance"><Icon Name="attendance" /> Attendance</NavLink>
+                                break;
+                        }
                     </nav>
                 </details>
+                <div class="sidebar-card" aria-hidden="true">
+                    <svg class="sidebar-route" viewBox="0 0 160 44">
+                        <path d="M8 34 C40 34 44 10 80 10 S120 34 152 34" />
+                        <circle cx="8" cy="34" r="4" /><circle cx="152" cy="34" r="4" />
+                    </svg>
+                    <strong>Air University</strong>
+                    <span>Every morning route ends here, and every return trip starts here.</span>
+                </div>
             </aside>
             <div class="portal-main">
                 <header class="portal-topbar">
-                    <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administrator portal" :
-                        context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
+                    <span class="portal-label">@roleName portal</span>
                     <div class="portal-profile">
                         <ThemeToggle />
-                        <a class="portal-account" href="/profile" title="Profile settings" aria-label="Profile settings">
-                            <img class="portal-avatar" src="/account/avatar" alt="" width="32" height="32" />
-                            <span class="portal-user">@(context.User.FindFirst(PortalClaimsFactory.FullNameClaim)?.Value ?? context.User.Identity?.Name)</span>
-                        </a>
-                        <form action="/logout" method="post">
-                            <AntiforgeryToken />
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>
-                        </form>
+                        <details class="account-menu" data-dismissable>
+                            <summary class="account-trigger" aria-label="Account menu">
+                                <img class="portal-avatar" src="/account/avatar" alt="" width="38" height="38" />
+                                <span class="account-trigger-text">
+                                    <strong>@name</strong>
+                                    <small>@roleName</small>
+                                </span>
+                                <Icon Name="chevron-down" Size="18" Class="account-chevron" />
+                            </summary>
+                            <div class="account-dropdown">
+                                <div class="account-summary">
+                                    <img class="portal-avatar portal-avatar-lg" src="/account/avatar" alt="" width="52" height="52" />
+                                    <div>
+                                        <strong>@name</strong>
+                                        <span class="account-email">@email</span>
+                                        <span class="role-badge">@roleName</span>
+                                    </div>
+                                </div>
+                                <a href="/profile"><Icon Name="user" /> My profile</a>
+                                <a href="/settings"><Icon Name="settings" /> Settings</a>
+                                <form action="/logout" method="post" data-confirm="logout-dialog">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="account-logout"><Icon Name="logout" /> Log out</button>
+                                </form>
+                            </div>
+                        </details>
                     </div>
                 </header>
                 <div id="main-content" class="portal-content" tabindex="-1">
@@ -54,6 +90,15 @@
                 </div>
             </div>
         </div>
+        <dialog id="logout-dialog" class="confirm-dialog" aria-labelledby="logout-title" aria-describedby="logout-description">
+            <span class="confirm-icon"><Icon Name="logout" Size="26" /></span>
+            <h2 id="logout-title">Sign out of TransitX?</h2>
+            <p id="logout-description">You will need your email and password to sign in again.</p>
+            <div class="confirm-actions">
+                <button type="button" class="btn btn-outline-secondary" data-dialog-cancel>Stay signed in</button>
+                <button type="button" class="btn btn-danger" data-dialog-accept>Sign out</button>
+            </div>
+        </dialog>
     </Authorized>
     <NotAuthorized>
         <div class="public-shell">@Body</div>

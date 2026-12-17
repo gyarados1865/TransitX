@@ -1,0 +1,94 @@
+@page "/settings"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Identity
+@using TransitX.Models
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject ProfileService Profiles
+@inject SignInManager<ApplicationUser> SignIn
+@inject NavigationManager Navigation
+
+<PageTitle>Settings | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Settings" Description="Choose how TransitX looks and keep your account secure." />
+    <OperationFeedback Notice="@(Saved == "password" ? "Your password was changed." : null)" />
+
+    <div class="settings-grid">
+        <section class="portal-panel" aria-labelledby="appearance-heading">
+            <h2 id="appearance-heading"><Icon Name="layers" /> Appearance</h2>
+            <p class="panel-intro">TransitX remembers this choice in this browser.</p>
+            <div class="theme-choices" role="group" aria-label="Theme">
+                <button type="button" class="theme-choice" data-theme-set="light">
+                    <span class="theme-swatch theme-swatch-light" aria-hidden="true"><span></span><span></span></span>
+                    Light
+                </button>
+                <button type="button" class="theme-choice" data-theme-set="dark">
+                    <span class="theme-swatch theme-swatch-dark" aria-hidden="true"><span></span><span></span></span>
+                    Dark
+                </button>
+                <button type="button" class="theme-choice" data-theme-set="system">
+                    <span class="theme-swatch theme-swatch-system" aria-hidden="true"><span></span><span></span></span>
+                    Match device
+                </button>
+            </div>
+        </section>
+
+        <section class="portal-panel" aria-labelledby="password-heading">
+            <h2 id="password-heading"><Icon Name="shield" /> Change password</h2>
+            <OperationFeedback Errors="PasswordErrors" />
+            <EditForm Model="PasswordForm" FormName="settings-password" OnValidSubmit="ChangePasswordAsync" class="portal-form">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <label for="settings-current-password">Current password</label>
+                <PasswordField Id="settings-current-password" Name="PasswordForm.Current" />
+                <div class="editor-grid">
+                    <div>
+                        <label for="settings-new-password">New password</label>
+                        <PasswordField Id="settings-new-password" Name="PasswordForm.New" Autocomplete="new-password" MinLength="12"
+                                       DescribedBy="settings-password-rules" />
+                    </div>
+                    <div>
+                        <label for="settings-confirm-password">Confirm new password</label>
+                        <PasswordField Id="settings-confirm-password" Name="PasswordForm.Confirm" Autocomplete="new-password" />
+                    </div>
+                </div>
+                <p id="settings-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
+                <button class="btn btn-primary" type="submit">Change password</button>
+            </EditForm>
+        </section>
+    </div>
+</main>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+    [SupplyParameterFromForm(FormName = "settings-password")] private PasswordChangeInput? PasswordForm { get; set; }
+    [SupplyParameterFromQuery(Name = "saved")] private string? Saved { get; set; }
+
+    private IReadOnlyList<string> PasswordErrors { get; set; } = [];
+
+    protected override void OnInitialized() => PasswordForm ??= new();
+
+    private async Task ChangePasswordAsync()
+    {
+        try
+        {
+            var (errors, user) = await Profiles.ChangePasswordAsync((await AuthenticationState).User, PasswordForm!);
+            PasswordErrors = errors;
+            if (errors.Count > 0) return;
+            // Changing the password rotates the security stamp, so reissue this session's cookie.
+            await SignIn.RefreshSignInAsync(user);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            PasswordErrors = ["Your session has expired. Sign in again."];
+            return;
+        }
+        finally
+        {
+            PasswordForm = new();
+        }
+
+        Navigation.NavigateTo("/settings?saved=password");
+    }
+}

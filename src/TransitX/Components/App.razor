@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="@Theme">
 
 <head>
@@ -8,6 +8,7 @@
     <base href="/" />
     <link rel="icon" type="image/svg+xml" href="@Assets["favicon.svg"]" />
     <script src="@Assets["js/theme.js"]"></script>
+    <script src="@Assets["js/site.js"]" defer></script>
     <link rel="stylesheet" href="@Assets["lib/bootstrap/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["portal.css"]" />
@@ -27,6 +28,6 @@
 @code {
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
-    // The theme cookie is written by js/theme.js; only the two known values are rendered.
+    // The theme cookie is written by js/theme.js; only explicit light or dark is rendered, anything else follows the device.
     private string? Theme => HttpContext?.Request.Cookies["tx-theme"] is "dark" or "light" ? HttpContext.Request.Cookies["tx-theme"] : null;
 }

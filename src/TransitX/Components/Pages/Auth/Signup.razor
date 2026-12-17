@@ -61,17 +61,17 @@
                         <InputText id="signup-license" required @bind-Value="Input.LicenseNumber" />
                     }
                     <label for="signup-password">Password</label>
-                    <input id="signup-password" name="Input.Password" type="password" autocomplete="new-password"
-                           required minlength="12" maxlength="128" aria-describedby="signup-password-rules" />
+                    <PasswordField Id="signup-password" Name="Input.Password" Autocomplete="new-password" MinLength="12"
+                                   DescribedBy="signup-password-rules" />
                     <p id="signup-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
                     <label for="signup-confirm">Confirm password</label>
-                    <input id="signup-confirm" name="Input.ConfirmPassword" type="password" autocomplete="new-password" required maxlength="128" />
+                    <PasswordField Id="signup-confirm" Name="Input.ConfirmPassword" Autocomplete="new-password" />
                     <button class="btn btn-primary" type="submit">Submit for approval</button>
                 </EditForm>
                 <p class="entry-help">Already approved? <a href="@portal.SignInPath">Sign in to the @portal.Name portal</a></p>
             }
         </section>
-        <aside class="entry-photo signup-photo">
+        <aside class="entry-photo signup-photo" style="--photo: url('images/@(Portal?.Slug == "driver" ? "coaster-bus.webp" : "students-walking.webp")')">
             <div>
                 <h2>After you apply</h2>
                 <ol>

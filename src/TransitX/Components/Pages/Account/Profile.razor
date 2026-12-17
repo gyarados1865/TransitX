@@ -8,10 +8,10 @@
 @inject SignInManager<ApplicationUser> SignIn
 @inject NavigationManager Navigation
 
-<PageTitle>Profile settings | TransitX</PageTitle>
+<PageTitle>My profile | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Profile settings" Description="Update your picture, contact details and password." />
+    <PageHeader Title="My profile" Description="Update your picture and contact details. Change your password in Settings." />
     <OperationFeedback Notice="@Notice" Errors="PictureErrors" />
 
     @if (View is null)
@@ -29,10 +29,11 @@
     {
         <div class="profile-layout">
             <section class="portal-panel profile-card" aria-labelledby="profile-name">
+                <div class="profile-cover" aria-hidden="true"></div>
                 <img class="profile-picture" src="/account/avatar" alt="Your profile picture" width="128" height="128" />
                 <h2 id="profile-name">@View.FullName</h2>
                 <p class="profile-email">@View.Email</p>
-                <span class="record-status status-info">@View.Role</span>
+                <span class="role-badge">@View.Role</span>
                 <form class="portal-form profile-upload" method="post" action="/account/avatar" enctype="multipart/form-data">
                     <AntiforgeryToken />
                     <label for="profile-picture-file">New picture</label>
@@ -89,32 +90,6 @@
                         <p class="signup-field-help">The transport office manages these details. Contact them to change them.</p>
                     }
                 </section>
-
-                <section class="portal-panel" aria-labelledby="password-heading">
-                    <h2 id="password-heading">Change password</h2>
-                    <OperationFeedback Errors="PasswordErrors" />
-                    <EditForm Model="PasswordForm" FormName="profile-password" OnValidSubmit="ChangePasswordAsync" class="portal-form">
-                        <DataAnnotationsValidator />
-                        <ValidationSummary />
-                        <label for="profile-current-password">Current password</label>
-                        <input id="profile-current-password" name="PasswordForm.Current" type="password" autocomplete="current-password"
-                               required maxlength="128" />
-                        <div class="editor-grid">
-                            <div>
-                                <label for="profile-new-password">New password</label>
-                                <input id="profile-new-password" name="PasswordForm.New" type="password" autocomplete="new-password"
-                                       required minlength="12" maxlength="128" aria-describedby="profile-password-rules" />
-                            </div>
-                            <div>
-                                <label for="profile-confirm-password">Confirm new password</label>
-                                <input id="profile-confirm-password" name="PasswordForm.Confirm" type="password" autocomplete="new-password"
-                                       required maxlength="128" />
-                            </div>
-                        </div>
-                        <p id="profile-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
-                        <button class="btn btn-primary" type="submit">Change password</button>
-                    </EditForm>
-                </section>
             </div>
         </div>
     }
@@ -123,19 +98,16 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
     [SupplyParameterFromForm(FormName = "profile-details")] private ProfileInput? Details { get; set; }
-    [SupplyParameterFromForm(FormName = "profile-password")] private PasswordChangeInput? PasswordForm { get; set; }
     [SupplyParameterFromQuery(Name = "picture")] private string? PictureResult { get; set; }
     [SupplyParameterFromQuery(Name = "saved")] private string? Saved { get; set; }
 
     private ProfileView? View { get; set; }
     private bool Loaded { get; set; }
     private IReadOnlyList<string> DetailErrors { get; set; } = [];
-    private IReadOnlyList<string> PasswordErrors { get; set; } = [];
 
     private string? Notice => (Saved, PictureResult) switch
     {
         ("details", _) => "Your contact details were saved.",
-        ("password", _) => "Your password was changed.",
         (_, "updated") => "Your profile picture was updated.",
         (_, "removed") => "Your profile picture was removed.",
         _ => null
@@ -162,7 +134,6 @@
         }
 
         Details ??= new();
-        PasswordForm ??= new();
         Loaded = true;
     }
 
@@ -185,26 +156,4 @@
         Navigation.NavigateTo("/profile?saved=details");
     }
 
-    private async Task ChangePasswordAsync()
-    {
-        try
-        {
-            var (errors, user) = await Profiles.ChangePasswordAsync((await AuthenticationState).User, PasswordForm!);
-            PasswordErrors = errors;
-            if (errors.Count > 0) return;
-            // Changing the password rotates the security stamp, so reissue this session's cookie.
-            await SignIn.RefreshSignInAsync(user);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            PasswordErrors = ["Your session has expired. Sign in again."];
-            return;
-        }
-        finally
-        {
-            PasswordForm = new();
-        }
-
-        Navigation.NavigateTo("/profile?saved=password");
-    }
 }

@@ -1,31 +1,177 @@
 @page "/"
 @layout Layout.PublicLayout
 
-<PageTitle>TransitX | Campus transport</PageTitle>
+<PageTitle>TransitX | Campus transport for Air University</PageTitle>
 
-<main class="entry-content">
-    <section class="entry-hero">
-        <div class="entry-hero-copy">
-            <h1>Campus transport</h1>
-            <p>Find your shuttle assignment, manage trips, or run campus transport operations from your portal.</p>
-            <a class="btn entry-light-button" href="#portals">Choose your portal <span aria-hidden="true">↓</span></a>
+<main class="landing">
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-top">
+            <h1 id="hero-title" class="hero-title">
+                <span class="hero-line">Reliable campus</span>
+                <span class="hero-line hero-line-strong">Transport</span>
+            </h1>
+            <div class="hero-aside">
+                <p>TransitX runs the shuttle service of Air University, Islamabad. Pin your home, get your nearest stop and know when the bus arrives.</p>
+                <div class="hero-trust">
+                    <span class="avatar-stack" aria-hidden="true">
+                        <span><Icon Name="student" Size="16" /></span>
+                        <span><Icon Name="steering" Size="16" /></span>
+                        <span><Icon Name="shield" Size="16" /></span>
+                    </span>
+                    <span>One platform for students, drivers and the transport office</span>
+                </div>
+                <a class="btn btn-primary btn-lg hero-cta" href="#portals">Get started <Icon Name="arrow-right" Size="18" /></a>
+            </div>
         </div>
-        <div class="entry-photo" role="img" aria-label="Campus shuttle outside a university building"></div>
+        <p class="hero-ghost" aria-hidden="true">On time</p>
+        <figure class="hero-media">
+            <img src="images/hero-bus.webp" alt="An amber and white bus driving along a green hillside road" width="2000" height="1333" fetchpriority="high" />
+            <figcaption class="hero-float hero-float-route">
+                <span class="eyebrow">Morning run</span>
+                <strong>Your stop <Icon Name="arrow-right" Size="16" /> Air University</strong>
+                <span class="route-anim" aria-hidden="true">
+                    <span class="route-anim-line"></span>
+                    <span class="route-anim-bus"><Icon Name="bus" Size="16" /></span>
+                </span>
+            </figcaption>
+            <div class="hero-float hero-float-stat" aria-hidden="true">
+                <Icon Name="clock" Size="22" />
+                <span>Arrival times worked out for every stop</span>
+            </div>
+        </figure>
     </section>
 
-    <section id="portals" class="entry-portals" aria-labelledby="portals-title">
-        <h2 id="portals-title">Choose your portal</h2>
-        <div class="entry-card-grid">
-            @foreach (var portal in PortalDirectory.Entries)
+    <section id="about" class="landing-section about" aria-labelledby="about-title">
+        <div class="about-copy" data-reveal>
+            <span class="eyebrow">About TransitX</span>
+            <h2 id="about-title">Driven by safety.<br />Powered by care.</h2>
+            <ol class="numbered-list">
+                <li><span>01</span>The transport office approves every student and driver account.</li>
+                <li><span>02</span>Drivers place their stops on a real map of Islamabad.</li>
+                <li><span>03</span>Departure and arrival times are calculated for each stop.</li>
+                <li><span>04</span>Every trip keeps a present or absent record for each student.</li>
+            </ol>
+            <a class="btn btn-primary" href="#how">See how it works <Icon Name="arrow-right" Size="18" /></a>
+        </div>
+        <div class="about-collage" data-reveal style="--delay: 120ms">
+            <img class="collage-a" src="images/coaster-bus.webp" alt="A white coaster bus on a city road" width="1100" height="733" loading="lazy" />
+            <img class="collage-b" src="images/students-walking.webp" alt="Five students walking together and laughing" width="1200" height="674" loading="lazy" />
+            <img class="collage-c" src="images/driver-at-wheel.webp" alt="A bus driver at the wheel" width="1100" height="733" loading="lazy" />
+            <img class="collage-d" src="images/bus-stop.webp" alt="A passenger waiting at a bus stop" width="1100" height="733" loading="lazy" />
+            <div class="collage-badge">
+                <strong>2</strong>
+                <span>directions on every route, to and from Air University</span>
+            </div>
+        </div>
+    </section>
+
+    <section id="how" class="landing-dark" aria-labelledby="how-title">
+        <div class="landing-section">
+            <div class="section-head" data-reveal>
+                <div>
+                    <span class="eyebrow eyebrow-light">How it works</span>
+                    <h2 id="how-title">From signup to your seat</h2>
+                </div>
+                <p>Four steps take you from an online application to a recorded ride.</p>
+            </div>
+            <div class="step-grid">
+                @foreach (var (step, index) in Steps.Select((step, index) => (step, index)))
+                {
+                    <article class="step-card" data-reveal style="--delay: @(index * 90)ms">
+                        <img src="images/@step.Image" alt="" width="1100" height="733" loading="lazy" />
+                        <span class="step-chip">Step @(index + 1)</span>
+                        <h3>@step.Title</h3>
+                        <p>@step.Text</p>
+                    </article>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="landing-section" aria-labelledby="features-title">
+        <div class="section-head section-head-center" data-reveal>
+            <span class="eyebrow">Why TransitX</span>
+            <h2 id="features-title">Everything your campus commute needs</h2>
+        </div>
+        <div class="feature-grid">
+            @foreach (var (feature, index) in Features.Select((feature, index) => (feature, index)))
             {
-                <a class="entry-role-card entry-role-@portal.Slug" href="@portal.SignInPath">
-                    <span class="entry-symbol" aria-hidden="true">@portal.Symbol</span>
-                    <h3>@portal.Name portal</h3>
-                    <p>@portal.Description</p>
-                    <span class="entry-card-action">Sign in <span aria-hidden="true">↗</span></span>
+                <article class="feature-tile @(index == 1 ? "feature-tile-highlight" : null)" data-reveal style="--delay: @(index * 80)ms">
+                    <span class="feature-icon"><Icon Name="@feature.Icon" Size="22" /></span>
+                    <h3>@feature.Title</h3>
+                    <p>@feature.Text</p>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section id="portals" class="landing-section portals" aria-labelledby="portals-title">
+        <div class="section-head" data-reveal>
+            <div>
+                <span class="eyebrow">Portals</span>
+                <h2 id="portals-title">Choose your portal</h2>
+            </div>
+            <p>Each role signs in to its own portal.</p>
+        </div>
+        <div class="portal-card-grid">
+            @foreach (var (portal, index) in PortalDirectory.Entries.Select((portal, index) => (portal, index)))
+            {
+                <a class="portal-card" href="@portal.SignInPath" data-reveal style="--delay: @(index * 90)ms">
+                    <img src="images/@PortalImage(portal.Slug)" alt="" width="1100" height="733" loading="lazy" />
+                    <span class="portal-card-body">
+                        <span class="portal-card-icon"><Icon Name="@PortalIcon(portal.Slug)" Size="22" /></span>
+                        <span class="portal-card-title">@portal.Name portal</span>
+                        <span class="portal-card-text">@portal.Description</span>
+                        <span class="portal-card-action">Sign in <Icon Name="arrow-up-right" Size="18" /></span>
+                    </span>
                 </a>
             }
         </div>
-        <p class="entry-help">New to TransitX? Apply as a <a href="/signup/student">student</a> or a <a href="/signup/driver">driver</a>.</p>
+    </section>
+
+    <section class="landing-section" aria-labelledby="cta-title">
+        <div class="cta-band" data-reveal>
+            <div>
+                <span class="eyebrow eyebrow-light">Join TransitX</span>
+                <h2 id="cta-title">Your seat to Air University is waiting.</h2>
+                <p>Apply in a few minutes. The transport office reviews every request.</p>
+            </div>
+            <div class="cta-actions">
+                <a class="btn btn-primary btn-lg" href="/signup/student">Apply as a student</a>
+                <a class="btn btn-outline-light btn-lg" href="/signup/driver">Apply as a driver</a>
+            </div>
+        </div>
     </section>
 </main>
+
+@code {
+    private static readonly (string Image, string Title, string Text)[] Steps =
+    [
+        ("transport-office.webp", "Apply online", "Students and drivers sign up. The transport office approves each account."),
+        ("bus-stop.webp", "Pin your home", "Students drop a pin on the map and TransitX assigns the nearest stop."),
+        ("road-bus.webp", "Plan the route", "Drivers place stops on the map, and TransitX works out the times."),
+        ("bus-interior.webp", "Ride and check in", "Drivers mark attendance on each trip, and students see their record.")
+    ];
+
+    private static readonly (string Icon, string Title, string Text)[] Features =
+    [
+        ("map", "Map-based routes", "Stops sit on a real map, so everyone sees the same route."),
+        ("clock", "Calculated times", "Departure and arrival times come from the distance between stops."),
+        ("bell", "Instant notifications", "Approvals, trips and attendance changes arrive in your inbox."),
+        ("shield", "Verified accounts", "Only approved students and drivers can sign in.")
+    ];
+
+    private static string PortalImage(string slug) => slug switch
+    {
+        "student" => "campus-arch.webp",
+        "driver" => "driver-at-wheel.webp",
+        _ => "transport-office.webp"
+    };
+
+    private static string PortalIcon(string slug) => slug switch
+    {
+        "student" => "student",
+        "driver" => "steering",
+        _ => "shield"
+    };
+}

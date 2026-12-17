@@ -38,7 +38,7 @@
                     </div>
                     <div>
                         <label for="login-password">Password</label>
-                        <input id="login-password" name="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+                        <PasswordField Id="login-password" Name="Input.Password" />
                     </div>
                     <button class="btn btn-primary" type="submit">Sign in</button>
                 </EditForm>
@@ -58,7 +58,9 @@
                 }
             </nav>
         </section>
-        <div class="entry-photo entry-login-photo" aria-hidden="true"></div>
+        <div class="entry-photo entry-login-photo" style="--photo: url('images/@PhotoFor(SelectedPortal?.Slug)')" aria-hidden="true">
+            <span class="photo-caption"><Icon Name="bus" Size="18" /> @(SelectedPortal is { } shown ? $"{shown.Name} portal" : "TransitX portals")</span>
+        </div>
     </div>
 </main>
 
@@ -70,6 +72,14 @@
 
     private string? Error { get; set; }
     private PortalEntry? SelectedPortal => PortalDirectory.Find(PortalSlug);
+    private static string PhotoFor(string? slug) => slug switch
+    {
+        "student" => "campus-arch.webp",
+        "driver" => "driver-at-wheel.webp",
+        "admin" => "transport-office.webp",
+        _ => "hero-bus.webp"
+    };
+
     private string Heading => SelectedPortal is { } portal ? $"{portal.Name} sign-in" : "Sign in";
 
     private async Task SignInAsync()
