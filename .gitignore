@@ -1,0 +1,25 @@
+# Build output and IDE files
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+TestResults/
+artifacts/
+
+# Local dependency caches
+.dotnet-local/
+.nuget-local/
+
+# Local configuration
+.env
+.env.*
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Word lock files
+~$*.docx
