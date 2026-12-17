@@ -10,4 +10,10 @@ internal static class TransportLocks
 
     public static Task DriverAsync(ApplicationDbContext db, int id) =>
         db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM tracksure."Drivers" WHERE "Id" = {id} FOR UPDATE""");
+
+    public static Task RouteAsync(ApplicationDbContext db, int id) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM tracksure."Routes" WHERE "Id" = {id} FOR UPDATE""");
+
+    public static Task ScheduleAsync(ApplicationDbContext db, int id) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM tracksure."Schedules" WHERE "Id" = {id} FOR UPDATE""");
 }

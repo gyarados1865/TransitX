@@ -33,7 +33,7 @@
 
 @code {
     [Parameter, EditorRequired] public StudentInput Model { get; set; } = null!;
-    [Parameter, EditorRequired] public IReadOnlyList<StudentRoute> Routes { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<RouteChoice> Routes { get; set; } = [];
     [Parameter] public bool Saving { get; set; }
     [Parameter, EditorRequired] public EventCallback Saved { get; set; }
     [Parameter, EditorRequired] public EventCallback Cancelled { get; set; }

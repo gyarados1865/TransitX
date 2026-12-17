@@ -306,7 +306,7 @@ summary:focus-visible,
     font-weight: 610;
 }
 
-.portal-form input:not([type="hidden"]),
+.portal-form input:not([type="hidden"], [type="checkbox"], [type="radio"]),
 .portal-form select,
 .portal-form textarea {
     display: block;
@@ -338,6 +338,9 @@ summary:focus-visible,
 .editor-actions { display: flex; gap: .5rem; margin-top: 1rem; }
 .portal-form .editor-actions button[type="submit"] { margin: 0; }
 .portal-pagination { display: flex; justify-content: flex-end; align-items: center; gap: .7rem; margin-top: 1rem; }
+.portal-form .form-check-label { display: inline; margin: 0; font-weight: 500; }
+.section-actions { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+.section-actions > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
 
 .skip-link {
     position: absolute;

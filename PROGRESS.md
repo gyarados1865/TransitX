@@ -35,7 +35,12 @@
 - Added driver directory management, driver account links, the fleet register and recent bus assignment review.
 - Verified the Release build and 13 tests against Supabase. Fleet tests covered driver and bus creation, uniqueness, capacity, driver profile changes and protection of scheduled assignments during deactivation.
 
+## Milestone 7 complete
+
+- Added route management, stop editing and reordering, and schedules with selected operating days and overnight arrivals.
+- Verified the Release build and 16 tests against Supabase. Covered stop ordering, duplicate positions, stop removal, schedule validation and route deactivation.
+
 ## Next milestone
 
-- Implement route, ordered stop and recurring schedule management.
+- Implement trip assignments, conflict prevention and driver trip transitions.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

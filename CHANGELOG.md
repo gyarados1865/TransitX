@@ -1,5 +1,9 @@
 # Changelog
 
+## Milestone 7
+
+- Added route and stop management, fixed stop positions and recurring route schedules.
+
 ## Milestone 6
 
 - Added driver profile and access management, bus records and recent vehicle assignments.

@@ -1,0 +1,101 @@
+@inherits AdminManagementPage
+@using TrackSure.AU.Services
+@using TrackSure.AU.ViewModels
+@inject RouteManagement RouteService
+
+<section class="portal-panel editor-panel" aria-labelledby="route-stops-heading">
+    <div class="section-actions">
+        <h2 id="route-stops-heading">Stops for @Route.Name</h2>
+        <div>
+            <button class="btn btn-sm btn-primary" type="button" @onclick="NewStop" disabled="@Busy">Add stop</button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Closed.InvokeAsync()" disabled="@Busy">Close stops</button>
+        </div>
+    </div>
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Editor is not null)
+    {
+        <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form mb-3" @key="Editor">
+            <DataAnnotationsValidator /><ValidationSummary />
+            <fieldset disabled="@Busy">
+                <div class="editor-grid">
+                    <div><label for="stop-name">Stop name</label><InputText id="stop-name" @bind-Value="Editor.Name" /></div>
+                    <div><label for="stop-position">Position</label><InputNumber id="stop-position" min="1" @bind-Value="Editor.Order" /></div>
+                </div>
+                <label for="stop-location">Location description</label><InputTextArea id="stop-location" @bind-Value="Editor.Location" />
+                <div class="editor-actions">
+                    <button class="btn btn-primary" type="submit">Save stop</button>
+                    <button class="btn btn-outline-secondary" type="button" @onclick="() => Editor = null">Cancel</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    }
+    @if (Stops is null && Busy)
+    {
+        <LoadingStatus Message="Loading stops…" />
+    }
+    else if (Stops is { Count: 0 })
+    {
+        <EmptyState Message="This route has no stops yet." />
+    }
+    else if (Stops is not null)
+    {
+        <div class="table-responsive" role="region" tabindex="0" aria-label="Ordered route stops">
+            <table class="table portal-table">
+                <thead><tr><th scope="col">Position</th><th scope="col">Stop</th><th scope="col">Location</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var stop in Stops)
+                    {
+                        <tr @key="stop.Id">
+                            <td>@stop.Order</td><th scope="row">@stop.Name</th><td>@stop.Location</td>
+                            <td class="table-actions">
+                                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Edit(stop)" disabled="@Busy">Edit</button>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => MoveAsync(stop.Id, true)"
+                                        disabled="@(Busy || stop == Stops[0])" aria-label="@($"Move {stop.Name} earlier")">Earlier</button>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => MoveAsync(stop.Id, false)"
+                                        disabled="@(Busy || stop == Stops[^1])" aria-label="@($"Move {stop.Name} later")">Later</button>
+                                <ConfirmButton Label="Remove" Prompt="@($"Remove the stop {stop.Name}?")" Disabled="Busy"
+                                               Confirmed="() => RemoveAsync(stop.Id)" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RouteRow Route { get; set; } = null!;
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public EventCallback Closed { get; set; }
+
+    private IReadOnlyList<StopInput>? Stops { get; set; }
+    private StopInput? Editor { get; set; }
+
+    protected override Task OnInitializedAsync() => RunAsync(ReadStopsAsync);
+    private async Task ReadStopsAsync() => Stops = await RouteService.GetStopsAsync(Route.Id);
+
+    private void NewStop()
+    {
+        var used = Stops?.Select(stop => stop.Order).ToHashSet() ?? [];
+        Editor = new() { Order = Enumerable.Range(1, used.Count + 1).First(position => !used.Contains(position)) };
+    }
+
+    private void Edit(StopInput stop) =>
+        Editor = new() { Id = stop.Id, Name = stop.Name, Order = stop.Order, Location = stop.Location };
+
+    private Task SaveAsync() => ChangeAsync(() => RouteService.SaveStopAsync(Route.Id, Editor!), "Stop saved.");
+    private Task MoveAsync(int id, bool earlier) => ChangeAsync(() => RouteService.MoveStopAsync(Route.Id, id, earlier), "Stop order updated.");
+    private Task RemoveAsync(int id) => ChangeAsync(() => RouteService.DeleteStopAsync(Route.Id, id), "Stop removed.");
+
+    private Task ChangeAsync(Func<Task<IReadOnlyList<string>>> operation, string notice) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await operation();
+        if (Errors.Count > 0) return;
+        Notice = notice;
+        Editor = null;
+        await ReadStopsAsync();
+        await Changed.InvokeAsync();
+    });
+}

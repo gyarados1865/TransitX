@@ -39,12 +39,12 @@ public sealed class StudentManagement(
             .GetPageAsync(page);
     }
 
-    public async Task<IReadOnlyList<StudentRoute>> ListRoutesAsync()
+    public async Task<IReadOnlyList<RouteChoice>> ListRoutesAsync()
     {
         await access.RequireRoleAsync(PortalRoles.Admin);
         await using var db = await contexts.CreateDbContextAsync();
         return await db.Routes.AsNoTracking().OrderBy(route => route.RouteName)
-            .Select(route => new StudentRoute(route.Id, route.RouteName, route.IsActive)).ToListAsync();
+            .Select(route => new RouteChoice(route.Id, route.RouteName, route.IsActive)).ToListAsync();
     }
 
     public async Task<StudentInput?> FindAsync(int id)
@@ -141,5 +141,3 @@ public sealed class StudentManagement(
 
 public sealed record StudentRow(int Id, string RegistrationNumber, string FullName, string Department, int Semester,
     string Route, bool IsActive);
-
-public sealed record StudentRoute(int Id, string Name, bool IsActive);
