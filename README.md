@@ -11,6 +11,33 @@ dotnet build TrackSure.AU.sln
 dotnet run --project src/TrackSure.AU --launch-profile http
 ```
 
-The foundation uses Blazor Interactive Server. Database, authentication and transport features are tracked in [the development plan](DEVELOPMENT_PLAN.md). The current framework target matches the installed SDK and Visual Studio 2022. Microsoft’s support policy lists newer targets for a supported deployment. [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy)
+The project uses Blazor Interactive Server. The current framework target matches the installed SDK and Visual Studio 2022. Use [the development plan](DEVELOPMENT_PLAN.md) to follow the remaining features. Microsoft’s support policy lists newer targets for a supported deployment. [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy)
+
+## Configure the development database
+
+Use a dedicated Supabase project. In the Supabase dashboard, open **Connect** and select **Session pooler** for a machine without a direct IPv6 route. Download the PostgreSQL CA from Supabase Database Settings. [Supabase PostgreSQL connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+In Visual Studio, right-click the web project and select **Manage User Secrets**. Add a `ConnectionStrings:TrackSure` value using Npgsql's format. Fill in the host, username, password and certificate path from your development project. Use forward slashes in the Windows path to fit JSON syntax.
+
+```json
+{
+  "ConnectionStrings:TrackSure": "Host=POOLER_HOST;Port=5432;Database=postgres;Username=postgres.PROJECT_REF;Password=DATABASE_PASSWORD;SSL Mode=VerifyFull;Root Certificate=C:/path/to/supabase-ca.crt;Maximum Pool Size=10"
+}
+```
+
+Use `ConnectionStrings__TrackSure` for the equivalent deployment environment variable. With the development connection set, apply migrations from the solution directory.
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project src/TrackSure.AU -- --environment Development
+```
+
+Run the rollback-only integration tests against the migrated development project.
+
+```powershell
+$env:TRACKSURE_RUN_DATABASE_TESTS = '1'
+dotnet test TrackSure.AU.sln
+Remove-Item Env:TRACKSURE_RUN_DATABASE_TESTS
+```
 
 See [current progress](PROGRESS.md) for verification and blockers.

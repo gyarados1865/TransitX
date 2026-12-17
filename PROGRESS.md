@@ -1,14 +1,20 @@
 # TrackSure AU progress
 
-## Milestone 1 in progress
+## Milestone 1 complete
 
 - Read the full semester scope. The workspace began with the scope document and no Git repository.
 - Verified SDK 9.0.319, Visual Studio 2022 Enterprise 17.14 with ASP.NET and web development tools, Git 2.55.0.windows.3 and GitHub CLI 2.108.0. GitHub CLI is already on the machine PATH.
 - Initialized `main` and created the solution and Blazor Interactive Server web project.
 - Built the Release solution with zero compiler warnings or errors. The HTTP smoke test passed for the home page, Interactive Server marker, Blazor client script and SignalR negotiation. The HTTP-only smoke run logged the expected message about the absence of an HTTPS port. The foundation has no automated test project yet.
+- Built the Release solution with Visual Studio 2022 MSBuild. Verified the private GitHub repository's `main` matches the foundation commit `d5084b6165a8502ebbcefde9e3febe0f7ea04b1e`.
 
-## Remaining work
+## Milestone 2 complete
 
-- Milestone 1 requires GitHub browser authorization, a private TrackSure-AU repository and verification that the initial commit is on remote `main`.
-- Milestone 2 requires access to a dedicated Supabase development project. No Supabase connector or authenticated CLI session was available during inspection.
-- See [the development plan](DEVELOPMENT_PLAN.md) for milestones 2 through 12.
+- Created the dedicated `tracksure-au` Supabase project in Mumbai. Configured User Secrets to connect to its session pooler using the Supabase CA and full TLS verification.
+- Generated and applied `20261217143327_InitialDatabase` against the live development database. The EF model matches the migration snapshot.
+- Built the Release solution with zero compiler warnings or errors and passed both hosted integration tests. They verified bus CRUD and PostgreSQL rejection of nonpositive bus capacity.
+
+## Next milestone
+
+- Implement ASP.NET Core Identity sign-in, role and account provisioning, and protected operations.
+- See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

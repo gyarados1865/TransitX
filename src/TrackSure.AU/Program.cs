@@ -1,10 +1,15 @@
+using Microsoft.EntityFrameworkCore;
 using TrackSure.AU.Components;
+using TrackSure.AU.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("TrackSure"),
+        postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
 
 var app = builder.Build();
 
