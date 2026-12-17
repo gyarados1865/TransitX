@@ -92,3 +92,9 @@
 - Removed the bare `/signup` chooser. `/signup/student` and `/signup/driver` remain, and any other slug redirects to the portal list.
 - Removed duplicate public links. The header keeps **Account help** and one **Get started** button, the hero keeps one portal button, and each sign-in page shows only its own signup link.
 - Verified the Release build with zero warnings and errors and all 36 tests against Supabase. New tests confirm that `/signup` and `/admin/accounts` return 404 and that each public link appears once.
+
+## Logo and themes
+
+- Added the TrackSure AU logo as an inline SVG component (`BrandLogo`) and as `favicon.svg`. It shows a dotted route from a start point to a location pin with a check mark.
+- Added light and dark themes. `js/theme.js` toggles Bootstrap's `data-bs-theme` and stores the choice in the `ts-theme` cookie. `App.razor` renders the saved theme on the server so it holds across enhanced navigation without a flash. The stylesheets now use shared colour tokens instead of fixed colours.
+- Verified the Release build with zero warnings and errors and all 42 tests against Supabase. New tests cover server rendering of the saved theme, rejection of unknown cookie values, and the logo, toggle and favicon markup. Checked the home, sign-in and student pages in both themes at 1280 pixels and the student dashboard at 375 pixels without horizontal overflow.

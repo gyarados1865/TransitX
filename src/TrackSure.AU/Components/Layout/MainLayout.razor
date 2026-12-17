@@ -5,9 +5,8 @@
         <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
         <div class="portal-shell" data-portal="@(context.User.IsInRole(PortalRoles.Admin) ? "admin" : context.User.IsInRole(PortalRoles.Driver) ? "driver" : "student")">
             <aside class="portal-sidebar">
-                <a class="portal-brand" href="/dashboard">
-                    <span class="brand-mark" aria-hidden="true">TS</span>
-                    <span>TrackSure AU</span>
+                <a class="portal-brand" href="/dashboard" aria-label="TrackSure AU dashboard">
+                    <BrandLogo />
                 </a>
                 <details class="portal-menu" open>
                     <summary>Navigation</summary>
@@ -39,6 +38,7 @@
                     <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administrator portal" :
                         context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
                     <div class="portal-profile">
+                        <ThemeToggle />
                         <span class="portal-avatar" aria-hidden="true">@((context.User.Identity?.Name ?? "U").FirstOrDefault('U').ToString().ToUpperInvariant())</span>
                         <span class="portal-user" title="@context.User.Identity?.Name">@context.User.Identity?.Name</span>
                         <form action="/logout" method="post">

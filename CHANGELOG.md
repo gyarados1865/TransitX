@@ -1,5 +1,10 @@
 # Changelog
 
+## Logo and themes
+
+- Added the TrackSure AU logo: a route-to-pin mark used in both headers and as the site icon.
+- Added light and dark themes with a header toggle. The choice is remembered per browser, and a first visit follows the device setting.
+
 ## Interface cleanup
 
 - Removed the administrator **Transport accounts** page. Student and Driver accounts now come only from signup and administrator approval.
