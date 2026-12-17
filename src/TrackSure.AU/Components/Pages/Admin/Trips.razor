@@ -6,6 +6,7 @@
 @using TrackSure.AU.Services
 @using TrackSure.AU.ViewModels
 @inject TripManagement TripService
+@inject TransportClock Clock
 
 <PageTitle>Trips | TrackSure AU</PageTitle>
 
@@ -140,7 +141,7 @@
     {
         Notice = null;
         Errors = [];
-        Editor = new() { Date = DateOnly.FromDateTime(DateTime.Today) };
+        Editor = new() { Date = DateOnly.FromDateTime(Clock.Now.DateTime) };
     }
 
     private void Edit(TripRow trip)

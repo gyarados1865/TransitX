@@ -52,7 +52,12 @@
 - Applied the boarding-list migration. It preserves recorded attendance and limits new marks to the trip roster.
 - Verified the Release build and 24 tests against Supabase. Covered driver ownership, ineligible students, repeated submissions, route changes after a trip starts, stale edits and student privacy.
 
+## Milestone 10 complete
+
+- Completed the driver and student dashboards with role-specific transport assignments, trip status, personal profile data, route stops, schedules and attendance summaries.
+- Configured university service times to use Asia/Karachi. Verified the Release build and all 25 tests against Supabase, including dashboard isolation between roles.
+
 ## Next milestone
 
-- Complete driver and student dashboard views using stored assignments, schedules and attendance.
+- Run the browser workflow regression and refine the interface and setup experience.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

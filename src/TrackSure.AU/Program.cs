@@ -46,6 +46,9 @@ builder.Services.AddScoped<RouteManagement>();
 builder.Services.AddScoped<ScheduleManagement>();
 builder.Services.AddScoped<TripManagement>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddSingleton(new TransportClock(TimeProvider.System,
+    TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["Transport:TimeZone"] ?? "Asia/Karachi")));
+builder.Services.AddScoped<RoleDashboardService>();
 
 var app = builder.Build();
 

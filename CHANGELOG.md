@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 10
+
+- Completed driver and student dashboards with live assignments, schedules and attendance.
+- Displayed upcoming trips using the configured university time zone.
+
 ## Milestone 9
 
 - Added manual attendance, boarding lists captured at trip start, and personal attendance history.

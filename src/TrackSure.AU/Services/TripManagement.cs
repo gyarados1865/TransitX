@@ -167,11 +167,13 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
     private static Task<TablePage<TripRow>> ReadPageAsync(IQueryable<Trip> trips, TripStatus? status, int page)
     {
         if (status is TripStatus filter) trips = trips.Where(trip => trip.Status == filter);
-        return trips.OrderByDescending(trip => trip.TripDate).ThenByDescending(trip => trip.StartTime).ThenByDescending(trip => trip.Id)
-            .Select(trip => new TripRow(trip.Id, trip.RouteId, trip.Route.RouteName, trip.BusId, trip.Bus.RegistrationNumber,
-                trip.DriverId, trip.Driver.User.FullName, trip.ScheduleId, trip.TripDate, trip.StartTime, trip.EndTime, trip.Status))
-            .GetPageAsync(page);
+        return ProjectRows(trips.OrderByDescending(trip => trip.TripDate).ThenByDescending(trip => trip.StartTime)
+            .ThenByDescending(trip => trip.Id)).GetPageAsync(page);
     }
+
+    internal static IQueryable<TripRow> ProjectRows(IQueryable<Trip> trips) =>
+        trips.Select(trip => new TripRow(trip.Id, trip.RouteId, trip.Route.RouteName, trip.BusId, trip.Bus.RegistrationNumber,
+            trip.DriverId, trip.Driver.User.FullName, trip.ScheduleId, trip.TripDate, trip.StartTime, trip.EndTime, trip.Status));
 }
 
 public sealed record TripRow(int Id, int RouteId, string Route, int BusId, string Bus, int DriverId, string Driver,

@@ -1,8 +1,130 @@
 @page "/student"
 @attribute [Authorize(Roles = PortalRoles.Student)]
+@inherits ManagementPage
+@using TrackSure.AU.Services
+@inject RoleDashboardService DashboardService
 
 <PageTitle>Student dashboard | TrackSure AU</PageTitle>
 
 <main>
-    <h1>Student dashboard</h1>
+    <PageHeader Title="Student dashboard" Description="@Data?.Profile.Name">
+        <Actions><a class="btn btn-primary" href="/student/attendance">My attendance</a></Actions>
+    </PageHeader>
+    <OperationFeedback Errors="Errors" />
+    @if (Data is null && Busy)
+    {
+        <LoadingStatus Message="Loading your transport details…" />
+    }
+    else if (Data is null && Errors.Count == 0)
+    {
+        <EmptyState Message="Your student profile is unavailable. Contact the transport office for access." />
+    }
+    else if (Data is not null)
+    {
+        <div class="dashboard-grid">
+            <section class="portal-panel" aria-labelledby="student-profile">
+                <h2 id="student-profile">My profile</h2>
+                <dl class="profile-fields">
+                    <div><dt>Registration number</dt><dd>@Data.Profile.Registration</dd></div>
+                    <div><dt>Department</dt><dd>@Data.Profile.Department</dd></div>
+                    <div><dt>Semester</dt><dd>@Data.Profile.Semester</dd></div>
+                    <div><dt>Email</dt><dd>@Data.Profile.Email</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(Data.Profile.Phone))
+                    {
+                        <div><dt>Phone</dt><dd>@Data.Profile.Phone</dd></div>
+                    }
+                </dl>
+            </section>
+            <section class="portal-panel" aria-labelledby="student-route-heading">
+                <div class="section-actions">
+                    <h2 id="student-route-heading">Assigned route</h2>
+                    <span class="record-status @(Data.Profile.ActiveRoute ? "status-good" : "status-muted")">@(Data.Profile.ActiveRoute ? "Active" : "Inactive")</span>
+                </div>
+                <dl class="profile-fields">
+                    <div><dt>Route</dt><dd>@Data.Profile.Route</dd></div>
+                    <div><dt>Start point</dt><dd>@Data.Profile.Start</dd></div>
+                    <div><dt>End point</dt><dd>@Data.Profile.End</dd></div>
+                    <div><dt>Bus</dt><dd>@((Data.Trips.Current ?? Data.Trips.Upcoming)?.Bus ?? "Awaiting a trip assignment")</dd></div>
+                </dl>
+            </section>
+        </div>
+        <div class="dashboard-grid">
+            @if (Data.Trips.Current is { } current)
+            {
+                <TripSummaryCard Title="Current trip" Trip="current" />
+            }
+            @if (Data.Trips.Upcoming is { } upcoming)
+            {
+                <TripSummaryCard Title="Next trip" Trip="upcoming" />
+            }
+            @if (Data.Trips.Recent is { } recent)
+            {
+                <TripSummaryCard Title="Last recorded trip" Trip="recent" />
+            }
+        </div>
+        @if (Data.Trips is { Current: null, Upcoming: null })
+        {
+            <div class="editor-panel"><EmptyState Message="There are no ongoing or upcoming trips for your route." /></div>
+        }
+        <div class="dashboard-grid">
+            <section class="portal-panel">
+                <h2>Route stops</h2>
+                @if (Data.Stops.Count == 0)
+                {
+                    <EmptyState Message="No stops are listed for your route." />
+                }
+                else
+                {
+                    <ol class="stop-list">
+                        @foreach (var stop in Data.Stops)
+                        {
+                            <li value="@stop.Order"><strong>@stop.Name</strong>
+                                @if (!string.IsNullOrWhiteSpace(stop.Location))
+                                {
+                                    <span>@stop.Location</span>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+            <section class="portal-panel">
+                <h2>Service schedule</h2>
+                @if (Data.Schedules.Count == 0)
+                {
+                    <EmptyState Message="There are no active schedules for your route." />
+                }
+                else
+                {
+                    <div class="table-responsive" role="region" tabindex="0" aria-label="Route schedule">
+                        <table class="table portal-table">
+                            <thead><tr><th scope="col">Departure</th><th scope="col">Arrival</th><th scope="col">Operating days</th></tr></thead>
+                            <tbody>
+                                @foreach (var schedule in Data.Schedules)
+                                {
+                                    <tr><td>@schedule.Departure.ToString("HH:mm")</td>
+                                        <td>@schedule.Arrival.ToString("HH:mm") @(schedule.Arrival < schedule.Departure ? "(next day)" : null)</td>
+                                        <td>@schedule.Days</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+        <section class="portal-panel">
+            <h2>Recent attendance</h2>
+            <dl class="inline-metrics mb-3">
+                <div><dt>Present</dt><dd>@Data.Attendance.Present</dd></div>
+                <div><dt>Absent</dt><dd>@Data.Attendance.Absent</dd></div>
+                <div><dt>Attendance rate</dt><dd>@(Data.Attendance.Rate?.ToString("P0") ?? "—")</dd></div>
+            </dl>
+            <AttendanceHistoryTable Records="Data.Attendance.History.Items.Take(5).ToArray()" />
+        </section>
+    }
 </main>
+
+@code {
+    private StudentDashboardData? Data { get; set; }
+    protected override Task OnInitializedAsync() => RunAsync(async () => Data = await DashboardService.GetStudentAsync());
+}
