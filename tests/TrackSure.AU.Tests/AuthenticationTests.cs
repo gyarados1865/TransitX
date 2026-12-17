@@ -30,7 +30,6 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
 
     [Theory]
     [InlineData("/admin")]
-    [InlineData("/admin/accounts")]
     [InlineData("/admin/registrations")]
     [InlineData("/admin/students")]
     [InlineData("/admin/drivers")]
@@ -103,7 +102,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
             Assert.Equal("/student", new Uri(client.BaseAddress!, login.Headers.Location!).AbsolutePath);
 
-            using var admin = await client.GetAsync("/admin/accounts");
+            using var admin = await client.GetAsync("/admin/registrations");
             Assert.Equal(HttpStatusCode.Redirect, admin.StatusCode);
             Assert.Contains("/access-denied?", admin.Headers.Location?.ToString());
 
@@ -342,7 +341,32 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.DoesNotContain(other, form);
         Assert.Contains("Confirm password", form);
         Assert.NotEmpty(HiddenInput(form, "__RequestVerificationToken"));
-        Assert.DoesNotContain("Submit for approval", await client.GetStringAsync("/signup/admin"));
+        using var adminSignup = await client.GetAsync("/signup/admin");
+        Assert.Equal(HttpStatusCode.Redirect, adminSignup.StatusCode);
+        Assert.EndsWith("/#portals", adminSignup.Headers.Location?.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("/signup")]
+    [InlineData("/admin/accounts")]
+    public async Task RemovedPagesAreNotServed(string path)
+    {
+        using var client = CreateClient();
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PublicPagesLinkEachDestinationOnce()
+    {
+        using var client = CreateClient();
+        var home = await client.GetStringAsync("/");
+        Assert.Single(Regex.Matches(home, "href=\"/account-access\""));
+        Assert.DoesNotContain("href=\"/signup\"", home);
+        var studentSignIn = await client.GetStringAsync("/login/student");
+        Assert.Single(Regex.Matches(studentSignIn, "href=\"/account-access\""));
+        Assert.Single(Regex.Matches(studentSignIn, "href=\"/signup/student\""));
+        Assert.DoesNotContain("href=\"/signup/", await client.GetStringAsync("/login/admin"));
     }
 
     [DatabaseFact]

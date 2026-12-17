@@ -1,4 +1,3 @@
-@page "/signup"
 @page "/signup/{PortalSlug}"
 @layout Layout.PublicLayout
 @attribute [AllowAnonymous]
@@ -71,10 +70,6 @@
                 </EditForm>
                 <p class="entry-help">Already approved? <a href="@portal.SignInPath">Sign in to the @portal.Name portal</a></p>
             }
-            else
-            {
-                <p class="entry-help">Select Student or Driver to start your application.</p>
-            }
         </section>
         <aside class="entry-photo signup-photo">
             <div>
@@ -99,6 +94,12 @@
     private PortalEntry? Portal => PortalDirectory.Find(PortalSlug) is { SignupPath: not null } entry ? entry : null;
     private string Heading => Portal is { } portal ? $"{portal.Name} signup" : "Create your account";
     private IReadOnlyList<string> Errors { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        // Only Student and Driver accept public signup; other portals return to the portal list.
+        if (Portal is null) Navigation.NavigateTo("/#portals");
+    }
 
     private async Task SubmitAsync()
     {

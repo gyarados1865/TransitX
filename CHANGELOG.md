@@ -1,5 +1,11 @@
 # Changelog
 
+## Interface cleanup
+
+- Removed the administrator **Transport accounts** page. Student and Driver accounts now come only from signup and administrator approval.
+- Removed the bare `/signup` chooser. Unknown signup portals return to the portal list.
+- Removed duplicate links and buttons from the public header, home page, sign-in, account help and administrator pages.
+
 ## Portal signup and approvals
 
 - Added Student and Driver self-signup with password confirmation and approval before sign-in.

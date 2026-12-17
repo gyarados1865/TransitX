@@ -12,11 +12,6 @@
             <div><dt>Students</dt><dd><a href="/signup/student">Create a student account</a> with your registration number. The administrator assigns your route during approval.</dd></div>
             <div><dt>Drivers</dt><dd><a href="/signup/driver">Create a driver account</a> with your license number for the administrator to review.</dd></div>
         </dl>
-        <div class="entry-access-actions">
-            <a class="btn btn-primary" href="/#portals">Choose your portal</a>
-            <AuthorizeView Roles="@PortalRoles.Admin">
-                <a class="btn btn-outline-primary" href="/admin/accounts">Create transport account</a>
-            </AuthorizeView>
-        </div>
+        <p>Already approved? Sign in through the <a href="/#portals">portal for your role</a>.</p>
     </section>
 </main>

@@ -85,3 +85,10 @@
 - Applied `20261217212447_AddRegistrationRequests` to the development database. EF Core reports no pending model changes.
 - Verified the Release build with zero warnings and errors and all 34 tests against Supabase. The new tests cover role-specific signup fields, refused sign-in while pending, concurrent double approval, route-required Student approval, decline and reapplication, Driver approval, role redirects and administrator-only queue access.
 - Checked both signup forms in the browser at 1280 and 375 pixels. Each showed only its own profile fields, neither overflowed horizontally, and Identity password-policy errors appeared on the form without echoing the password.
+
+## Interface cleanup
+
+- Removed the **Transport accounts** page and every link to it. `AccountProvisioning.CreateAsync` remains as an administrator-only server operation that the integration tests use to seed accounts.
+- Removed the bare `/signup` chooser. `/signup/student` and `/signup/driver` remain, and any other slug redirects to the portal list.
+- Removed duplicate public links. The header keeps **Account help** and one **Get started** button, the hero keeps one portal button, and each sign-in page shows only its own signup link.
+- Verified the Release build with zero warnings and errors and all 36 tests against Supabase. New tests confirm that `/signup` and `/admin/accounts` return 404 and that each public link appears once.

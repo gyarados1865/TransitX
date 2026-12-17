@@ -42,11 +42,14 @@
                     </div>
                     <button class="btn btn-primary" type="submit">Sign in</button>
                 </EditForm>
-                @if (SelectedPortal?.Role is not PortalRoles.Admin)
+                @if (SelectedPortal is { SignupPath: { } signupPath })
                 {
-                    <p class="entry-help">New here? <a href="@(SelectedPortal?.SignupPath ?? "/signup")">Create an account</a></p>
+                    <p class="entry-help">New here? <a href="@signupPath">Create an account</a></p>
                 }
-                <p class="entry-help"><a href="/account-access">Get account access help</a></p>
+                else if (SelectedPortal is null)
+                {
+                    <p class="entry-help">New here? Apply as a <a href="/signup/student">student</a> or a <a href="/signup/driver">driver</a>.</p>
+                }
             }
             <nav class="entry-role-switch" aria-label="Portal sign-in options">
                 @foreach (var portal in PortalDirectory.Entries)
