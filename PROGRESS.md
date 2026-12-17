@@ -63,6 +63,7 @@
 - Ran the application over HTTPS in Edge. Verified administrator edits to buses, stops, schedules, students and drivers, driver trip start and completion, manual attendance, student attendance visibility and access denial. Reviewed dashboard layouts at 1280 and 390 pixels.
 - Refined HTTPS launch settings, sign-in feedback during a database outage, optional phone validation, table layout and recent trip visibility after early completion.
 
-## Next milestone
+## Milestone 12 delivery
 
-- Finalize the runbook and completion report, then check the published release from a fresh checkout.
+- Documented Visual Studio setup, database migrations, local administrator provisioning, the three-role demonstration and the regression commands.
+- Recorded the delivery scope and milestone history in the [completion report](COMPLETION_REPORT.md).

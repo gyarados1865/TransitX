@@ -1,6 +1,6 @@
 # TrackSure AU development plan
 
-Milestones 1 through 11 are verified. The delivery documentation and final checkout are next.
+The completed project, test results, and published milestones are documented in the [completion report](COMPLETION_REPORT.md).
 
 | Milestone | Work | Verification |
 | --- | --- | --- |

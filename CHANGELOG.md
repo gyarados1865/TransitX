@@ -1,5 +1,9 @@
 # Changelog
 
+## Milestone 12
+
+- Published the Visual Studio setup guide, demonstration steps and project completion report.
+
 ## Milestone 11
 
 - Verified the three-role HTTPS browser workflow and the full database regression suite.
