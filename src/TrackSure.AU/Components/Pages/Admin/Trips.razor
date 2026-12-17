@@ -101,6 +101,7 @@
         {
             <TripTable Trips="Page.Items">
                 <Actions Context="trip">
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"/admin/trips/{trip.Id}/attendance")">Attendance</a>
                     @if (trip.Status == TripStatus.Scheduled)
                     {
                         <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Edit(trip)" disabled="@Busy">Edit</button>

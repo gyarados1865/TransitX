@@ -341,6 +341,7 @@ summary:focus-visible,
 .portal-form .form-check-label { display: inline; margin: 0; font-weight: 500; }
 .section-actions { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
 .section-actions > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.attendance-select { min-width: 8rem; max-width: 13rem; }
 
 .skip-link {
     position: absolute;

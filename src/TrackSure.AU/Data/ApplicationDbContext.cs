@@ -16,6 +16,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<RouteStop> RouteStops => Set<RouteStop>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<TripStudent> TripStudents => Set<TripStudent>();
     public DbSet<Attendance> Attendance => Set<Attendance>();
 
     protected override void OnModelCreating(ModelBuilder model)

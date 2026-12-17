@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 9
+
+- Added manual attendance, boarding lists captured at trip start, and personal attendance history.
+- Added database roster membership enforcement and protection against conflicting attendance edits.
+
 ## Milestone 8
 
 - Added trip assignments, optional schedule selection, cancellation and driver start and completion.

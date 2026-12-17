@@ -1,0 +1,36 @@
+@page "/student/attendance"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Student)]
+@inherits ManagementPage
+@using TrackSure.AU.Services
+@inject AttendanceService AttendanceService
+
+<PageTitle>My attendance | TrackSure AU</PageTitle>
+
+<main>
+    <PageHeader Title="My attendance" Description="Review your recorded trips and boarding attendance." />
+    <OperationFeedback Errors="Errors" />
+    @if (Report is null && Busy)
+    {
+        <LoadingStatus Message="Loading attendance history…" />
+    }
+    else if (Report is not null)
+    {
+        <dl class="metric-grid" aria-label="Attendance summary">
+            <MetricCard Label="Present" Value="Report.Present" />
+            <MetricCard Label="Absent" Value="Report.Absent" />
+            <div class="metric-card"><dt>Attendance rate</dt><dd>@(Report.Rate?.ToString("P0") ?? "—")</dd></div>
+        </dl>
+        <section class="portal-panel">
+            <h2>Trip history</h2>
+            <AttendanceHistoryTable Records="Report.History.Items" />
+            <Pagination Page="Report.History.Page" PageCount="Report.History.PageCount" PageChanged="LoadAsync" />
+        </section>
+    }
+</main>
+
+@code {
+    private StudentAttendanceReport? Report { get; set; }
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+    private Task LoadAsync(int page) => RunAsync(async () => Report = await AttendanceService.GetStudentHistoryAsync(page));
+}

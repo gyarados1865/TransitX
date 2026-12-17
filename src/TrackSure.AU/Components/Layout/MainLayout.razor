@@ -20,6 +20,7 @@
                             <NavLink href="/admin/routes">Routes</NavLink>
                             <NavLink href="/admin/schedules">Schedules</NavLink>
                             <NavLink href="/admin/trips">Trips</NavLink>
+                            <NavLink href="/admin/attendance">Attendance</NavLink>
                             <NavLink href="/admin/accounts">Transport accounts</NavLink>
                         </AuthorizeView>
                         <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">
@@ -28,6 +29,7 @@
                         </AuthorizeView>
                         <AuthorizeView Roles="@PortalRoles.Student" Context="studentState">
                             <NavLink href="/student" Match="NavLinkMatch.All">Dashboard</NavLink>
+                            <NavLink href="/student/attendance">Attendance</NavLink>
                         </AuthorizeView>
                     </nav>
                 </details>

@@ -36,6 +36,10 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     [InlineData("/admin/schedules")]
     [InlineData("/admin/trips")]
     [InlineData("/driver/trips")]
+    [InlineData("/admin/attendance")]
+    [InlineData("/admin/trips/1/attendance")]
+    [InlineData("/driver/trips/1/attendance")]
+    [InlineData("/student/attendance")]
     [InlineData("/driver")]
     [InlineData("/student")]
     public async Task AnonymousVisitorsAreChallenged(string path)

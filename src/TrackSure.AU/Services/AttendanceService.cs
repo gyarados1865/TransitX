@@ -1,0 +1,120 @@
+using Microsoft.EntityFrameworkCore;
+using TrackSure.AU.Authorization;
+using TrackSure.AU.Data;
+using TrackSure.AU.Models;
+
+namespace TrackSure.AU.Services;
+
+public sealed class AttendanceService(PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts)
+{
+    public async Task<AttendanceSheet?> GetSheetAsync(int tripId, bool administrative)
+    {
+        var user = await access.RequireRoleAsync(administrative ? PortalRoles.Admin : PortalRoles.Driver);
+        await using var db = await contexts.CreateDbContextAsync();
+        var trip = await FindTripAsync(db, tripId, user, administrative);
+        if (trip is null) return null;
+
+        var students = trip.Status == TripStatus.Scheduled
+            ? db.Students.Where(student => student.RouteId == trip.RouteId && student.User.IsActive)
+            : db.TripStudents.Where(entry => entry.TripId == tripId).Select(entry => entry.Student);
+        var roster = await students.OrderBy(student => student.User.FullName).ThenBy(student => student.Id)
+            .Select(student => new { student.Id, student.RegistrationNumber, student.User.FullName }).ToListAsync();
+        var records = await db.Attendance.Where(record => record.TripId == tripId)
+            .ToDictionaryAsync(record => record.StudentId, record => record.Status);
+        return new(trip.Id, trip.Route, trip.Date, trip.Status,
+            roster.Select(student => new BoardingStudent(student.Id, student.FullName, student.RegistrationNumber,
+                records.GetValueOrDefault(student.Id))).ToArray());
+    }
+
+    public async Task<IReadOnlyList<string>> SaveAsync(int tripId, IReadOnlyList<AttendanceMark> marks, bool administrative)
+    {
+        var user = await access.RequireRoleAsync(administrative ? PortalRoles.Admin : PortalRoles.Driver);
+        if (marks.Count == 0 || marks.Select(mark => mark.StudentId).Distinct().Count() != marks.Count ||
+            marks.Any(mark => mark.Status is not (AttendanceStatus.Present or AttendanceStatus.Absent)))
+        {
+            return ["Choose Present or Absent once for each student."];
+        }
+
+        await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await TransportLocks.TripAsync(db, tripId);
+        var trip = await FindTripAsync(db, tripId, user, administrative);
+        if (trip is null || trip.Status is not (TripStatus.InProgress or TripStatus.Completed))
+        {
+            return ["Attendance cannot be recorded for this trip."];
+        }
+
+        var roster = (await db.TripStudents.Where(entry => entry.TripId == tripId)
+            .Select(entry => entry.StudentId).ToListAsync()).ToHashSet();
+        if (marks.Count != roster.Count || marks.Any(mark => !roster.Contains(mark.StudentId)))
+        {
+            return ["Mark every student on the trip's boarding list."];
+        }
+
+        var records = await db.Attendance.Where(record => record.TripId == tripId).ToDictionaryAsync(record => record.StudentId);
+        foreach (var mark in marks)
+        {
+            var current = records.GetValueOrDefault(mark.StudentId)?.Status ?? AttendanceStatus.Unmarked;
+            if (current != mark.OriginalStatus && current != mark.Status)
+            {
+                return ["Attendance changed in another session. Reload the boarding list and review the current marks."];
+            }
+        }
+
+        foreach (var mark in marks)
+        {
+            var record = records.GetValueOrDefault(mark.StudentId);
+            if (record?.Status == mark.Status) continue;
+            if (record is null)
+            {
+                record = new Attendance
+                {
+                    TripId = tripId, StudentId = mark.StudentId, AttendanceDate = trip.Date, MarkedByUserId = user
+                };
+                db.Attendance.Add(record);
+            }
+
+            record.Status = mark.Status;
+            record.MarkedByUserId = user;
+            record.MarkedByDriverId = administrative ? null : trip.DriverId;
+        }
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return [];
+    }
+
+    public async Task<StudentAttendanceReport> GetStudentHistoryAsync(int page)
+    {
+        var user = await access.RequireRoleAsync(PortalRoles.Student);
+        await using var db = await contexts.CreateDbContextAsync();
+        var records = db.Attendance.AsNoTracking().Where(record => record.Student.UserId == user);
+        var counts = await records.GroupBy(record => record.Status)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count);
+        var history = await records.OrderByDescending(record => record.AttendanceDate).ThenByDescending(record => record.Id)
+            .Select(record => new AttendanceHistoryRow(record.AttendanceDate, record.Trip.Route.RouteName,
+                record.Trip.StartTime, record.Status)).GetPageAsync(page);
+        return new(counts.GetValueOrDefault(AttendanceStatus.Present), counts.GetValueOrDefault(AttendanceStatus.Absent), history);
+    }
+
+    private static Task<AttendanceTrip?> FindTripAsync(ApplicationDbContext db, int id, string user, bool administrative) =>
+        db.Trips.AsNoTracking().Where(trip => trip.Id == id && (administrative || (trip.Driver.UserId == user && trip.Driver.IsActive)))
+            .Select(trip => new AttendanceTrip(trip.Id, trip.RouteId, trip.Route.RouteName,
+                trip.DriverId, trip.TripDate, trip.Status)).SingleOrDefaultAsync();
+
+    private sealed record AttendanceTrip(int Id, int RouteId, string Route, int DriverId, DateOnly Date, TripStatus Status);
+}
+
+public sealed record BoardingStudent(int Id, string Name, string Registration, AttendanceStatus Status);
+public sealed record AttendanceSheet(int TripId, string Route, DateOnly Date, TripStatus Status, IReadOnlyList<BoardingStudent> Students)
+{
+    public bool CanEdit => Status is TripStatus.InProgress or TripStatus.Completed;
+}
+
+public sealed record AttendanceMark(int StudentId, AttendanceStatus OriginalStatus, AttendanceStatus Status);
+public sealed record AttendanceHistoryRow(DateOnly Date, string Route, TimeOnly Departure, AttendanceStatus Status);
+public sealed record StudentAttendanceReport(int Present, int Absent, TablePage<AttendanceHistoryRow> History)
+{
+    public decimal? Rate => Present + Absent == 0 ? null : (decimal)Present / (Present + Absent);
+}

@@ -5,7 +5,7 @@ using TrackSure.AU.Models;
 namespace TrackSure.AU.Data.Configurations;
 
 internal sealed class TripConfiguration :
-    IEntityTypeConfiguration<Trip>, IEntityTypeConfiguration<Attendance>
+    IEntityTypeConfiguration<Trip>, IEntityTypeConfiguration<Attendance>, IEntityTypeConfiguration<TripStudent>
 {
     public void Configure(EntityTypeBuilder<Trip> trip)
     {
@@ -42,6 +42,17 @@ internal sealed class TripConfiguration :
         attendance.HasOne(entity => entity.MarkedByDriver).WithMany().HasForeignKey(entity => entity.MarkedByDriverId)
             .OnDelete(DeleteBehavior.Restrict);
         attendance.HasOne(entity => entity.MarkedByUser).WithMany().HasForeignKey(entity => entity.MarkedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        attendance.HasOne<TripStudent>().WithMany().HasForeignKey(entity => new { entity.TripId, entity.StudentId })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<TripStudent> roster)
+    {
+        roster.HasKey(entity => new { entity.TripId, entity.StudentId });
+        roster.HasOne(entity => entity.Trip).WithMany().HasForeignKey(entity => entity.TripId)
+            .OnDelete(DeleteBehavior.Restrict);
+        roster.HasOne(entity => entity.Student).WithMany().HasForeignKey(entity => entity.StudentId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

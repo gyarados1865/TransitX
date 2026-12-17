@@ -136,12 +136,27 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
     {
         var user = await access.RequireRoleAsync(PortalRoles.Driver);
         await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
         try
         {
             var updated = await db.Trips.Where(trip => trip.Id == id && trip.Status == expected &&
                 trip.Driver.UserId == user && trip.Driver.IsActive)
                 .ExecuteUpdateAsync(update => update.SetProperty(trip => trip.Status, next));
-            return updated == 1 ? [] : ["This trip is unavailable for that action."];
+            if (updated != 1) return ["This trip is unavailable for that action."];
+            if (next == TripStatus.InProgress)
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO tracksure."TripStudents" ("TripId", "StudentId")
+                    SELECT trip."Id", student."Id"
+                    FROM tracksure."Trips" trip
+                    JOIN tracksure."Students" student ON student."RouteId" = trip."RouteId"
+                    JOIN tracksure."AspNetUsers" account ON account."Id" = student."UserId"
+                    WHERE trip."Id" = {id} AND account."IsActive"
+                    """);
+            }
+
+            await transaction.CommitAsync();
+            return [];
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {

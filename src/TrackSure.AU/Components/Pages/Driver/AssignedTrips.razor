@@ -25,6 +25,7 @@
         {
             <TripTable Trips="Page.Items" ShowDriver="false">
                 <Actions Context="trip">
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{trip.Id}/attendance")">Boarding list</a>
                     @if (trip.Status == TripStatus.Scheduled)
                     {
                         <button class="btn btn-sm btn-primary" type="button" disabled="@Busy" @onclick="() => ChangeAsync(trip.Id, true)">Start</button>

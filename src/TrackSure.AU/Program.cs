@@ -45,6 +45,7 @@ builder.Services.AddScoped<BusManagement>();
 builder.Services.AddScoped<RouteManagement>();
 builder.Services.AddScoped<ScheduleManagement>();
 builder.Services.AddScoped<TripManagement>();
+builder.Services.AddScoped<AttendanceService>();
 
 var app = builder.Build();
 

@@ -1,6 +1,6 @@
 # TrackSure AU development plan
 
-Milestones 1 through 8 are verified. Manual attendance is next.
+Milestones 1 through 9 are verified. Driver and student dashboard completion is next.
 
 | Milestone | Work | Verification |
 | --- | --- | --- |

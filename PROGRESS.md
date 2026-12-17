@@ -46,7 +46,13 @@
 - Applied the PostgreSQL trip assignment migration. The database rejects overlapping scheduled or ongoing assignments and simultaneous starts for the same bus or driver.
 - Verified the Release build and 19 tests against Supabase, including concurrent assignments, overnight overlap, adjacent time intervals and driver ownership.
 
+## Milestone 9 complete
+
+- Added manual Present and Absent attendance, route-based boarding previews, stored trip rosters, administrator correction, and personal student history and statistics.
+- Applied the boarding-list migration. It preserves recorded attendance and limits new marks to the trip roster.
+- Verified the Release build and 24 tests against Supabase. Covered driver ownership, ineligible students, repeated submissions, route changes after a trip starts, stale edits and student privacy.
+
 ## Next milestone
 
-- Implement manual attendance, trip boarding lists and student history.
+- Complete driver and student dashboard views using stored assignments, schedules and attendance.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

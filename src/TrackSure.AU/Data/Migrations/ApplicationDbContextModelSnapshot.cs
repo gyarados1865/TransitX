@@ -550,6 +550,21 @@ namespace TrackSure.AU.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TrackSure.AU.Models.TripStudent", b =>
+                {
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TripId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("TripStudents", "tracksure");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -623,6 +638,12 @@ namespace TrackSure.AU.Data.Migrations
                     b.HasOne("TrackSure.AU.Models.Trip", "Trip")
                         .WithMany()
                         .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TrackSure.AU.Models.TripStudent", null)
+                        .WithMany()
+                        .HasForeignKey("TripId", "StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -719,6 +740,25 @@ namespace TrackSure.AU.Data.Migrations
                     b.Navigation("Route");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("TrackSure.AU.Models.TripStudent", b =>
+                {
+                    b.HasOne("TrackSure.AU.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TrackSure.AU.Models.Trip", "Trip")
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Trip");
                 });
 
             modelBuilder.Entity("TrackSure.AU.Models.TransportRoute", b =>
