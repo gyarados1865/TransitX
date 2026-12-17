@@ -65,7 +65,7 @@
                             {
                                 <tr>
                                     <td>@trip.Route</td><td>@trip.Bus</td><td>@trip.Driver</td>
-                                    <td>@trip.Date.ToString("dd MMM yyyy") at @trip.Time.ToString("HH:mm")</td>
+                                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy") at @trip.Time.ToString("HH:mm")</td>
                                     <td><RecordStatus Status="trip.Status" /></td>
                                 </tr>
                             }
@@ -90,7 +90,7 @@
                             @foreach (var record in Data.Attendance)
                             {
                                 <tr>
-                                    <td>@record.Student</td><td>@record.Route</td><td>@record.Date.ToString("dd MMM yyyy")</td>
+                                    <td>@record.Student</td><td>@record.Route</td><td class="table-date">@record.Date.ToString("dd MMM yyyy")</td>
                                     <td><RecordStatus Status="record.Status" /></td>
                                 </tr>
                             }

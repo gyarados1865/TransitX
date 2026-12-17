@@ -3,17 +3,8 @@ using TrackSure.AU.Authorization;
 
 namespace TrackSure.AU.ViewModels;
 
-public sealed class AccountInput : IValidatableObject
+public sealed class AccountInput : ContactInput, IValidatableObject
 {
-    [Required, StringLength(120)]
-    public string FullName { get; set; } = "";
-
-    [Required, EmailAddress, StringLength(256)]
-    public string Email { get; set; } = "";
-
-    [Phone, StringLength(40)]
-    public string? Phone { get; set; }
-
     [Required, StringLength(128, MinimumLength = 12)]
     public string Password { get; set; } = "";
 

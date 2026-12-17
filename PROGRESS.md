@@ -57,7 +57,12 @@
 - Completed the driver and student dashboards with role-specific transport assignments, trip status, personal profile data, route stops, schedules and attendance summaries.
 - Configured university service times to use Asia/Karachi. Verified the Release build and all 25 tests against Supabase, including dashboard isolation between roles.
 
+## Milestone 11 complete
+
+- Passed the Release build with zero warnings and errors, all 27 tests, and the EF migration model check.
+- Ran the application over HTTPS in Edge. Verified administrator edits to buses, stops, schedules, students and drivers, driver trip start and completion, manual attendance, student attendance visibility and access denial. Reviewed dashboard layouts at 1280 and 390 pixels.
+- Refined HTTPS launch settings, sign-in feedback during a database outage, optional phone validation, table layout and recent trip visibility after early completion.
+
 ## Next milestone
 
-- Run the browser workflow regression and refine the interface and setup experience.
-- See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.
+- Finalize the runbook and completion report, then check the published release from a fresh checkout.

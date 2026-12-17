@@ -111,6 +111,8 @@ summary:focus-visible,
 }
 
 .portal-label {
+    flex-shrink: 0;
+    white-space: nowrap;
     color: var(--portal-muted);
     font-size: .92rem;
     font-weight: 650;
@@ -239,6 +241,8 @@ summary:focus-visible,
 
 .portal-table th,
 .portal-table td { padding: .7rem .8rem; }
+.portal-table td { overflow-wrap: anywhere; }
+.portal-table .table-date { white-space: nowrap; }
 
 .record-status {
     display: inline-block;

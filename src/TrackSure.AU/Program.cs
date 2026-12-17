@@ -14,9 +14,12 @@ var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--provision
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
-builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("TrackSure"),
-        postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
+builder.Services.AddDbContextFactory<ApplicationDbContext>((services, options) =>
+{
+    var connection = services.GetRequiredService<IConfiguration>().GetConnectionString("TrackSure");
+    options.UseNpgsql(string.IsNullOrWhiteSpace(connection) ? null : connection,
+        postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema));
+});
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     {
         options.User.RequireUniqueEmail = true;

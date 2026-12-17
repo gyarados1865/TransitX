@@ -2,18 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace TrackSure.AU.ViewModels;
 
-public sealed class StudentInput
+public sealed class StudentInput : ContactInput
 {
     public int Id { get; init; }
-
-    [Required, StringLength(120)]
-    public string FullName { get; set; } = "";
-
-    [Required, EmailAddress, StringLength(256)]
-    public string Email { get; set; } = "";
-
-    [Phone, StringLength(40)]
-    public string? Phone { get; set; }
 
     [Required, StringLength(40)]
     public string RegistrationNumber { get; set; } = "";

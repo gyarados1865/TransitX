@@ -69,6 +69,9 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             Assert.Equal(trip.Id, studentView.Trips.Upcoming?.Id);
             Assert.Null(studentView.Attendance.Rate);
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => forStudent.GetDriverAsync());
+            await db.Trips.Where(item => item.Id == trip.Id).ExecuteUpdateAsync(
+                update => update.SetProperty(item => item.Status, TripStatus.Completed));
+            Assert.Equal(trip.Id, (await forStudent.GetStudentAsync())?.Trips.Recent?.Id);
         }
         finally
         {

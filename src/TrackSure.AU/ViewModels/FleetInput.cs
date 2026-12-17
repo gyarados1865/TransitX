@@ -3,12 +3,9 @@ using TrackSure.AU.Models;
 
 namespace TrackSure.AU.ViewModels;
 
-public sealed class DriverInput
+public sealed class DriverInput : ContactInput
 {
     public int Id { get; init; }
-    [Required, StringLength(120)] public string FullName { get; set; } = "";
-    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
-    [Phone, StringLength(40)] public string? Phone { get; set; }
     [Required, StringLength(50)] public string LicenseNumber { get; set; } = "";
 }
 

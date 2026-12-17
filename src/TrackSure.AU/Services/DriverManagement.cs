@@ -61,7 +61,7 @@ public sealed class DriverManagement(
 
         driver.LicenseNumber = input.LicenseNumber.Trim().ToUpperInvariant();
         driver.User.FullName = input.FullName.Trim();
-        driver.User.PhoneNumber = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+        driver.User.PhoneNumber = input.Phone;
         var email = input.Email.Trim();
         var emailChanged = !string.Equals(driver.User.Email, email, StringComparison.OrdinalIgnoreCase);
         driver.User.Email = email;

@@ -53,7 +53,7 @@ public sealed class RoleDashboardService(
             (trip.TripDate > date || (trip.TripDate == date && trip.StartTime >= time)))
             .OrderBy(trip => trip.TripDate).ThenBy(trip => trip.StartTime).ThenBy(trip => trip.Id)).FirstOrDefaultAsync();
         var recent = await TripManagement.ProjectRows(trips.Where(trip =>
-            (trip.Status == TripStatus.Completed || trip.Status == TripStatus.Cancelled) && trip.TripDate <= date)
+            trip.Status == TripStatus.Completed || trip.Status == TripStatus.Cancelled)
             .OrderByDescending(trip => trip.TripDate).ThenByDescending(trip => trip.StartTime).ThenByDescending(trip => trip.Id))
             .FirstOrDefaultAsync();
         return new(current, upcoming, recent);

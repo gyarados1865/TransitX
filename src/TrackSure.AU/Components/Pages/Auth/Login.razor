@@ -2,10 +2,12 @@
 @attribute [AllowAnonymous]
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
+@using Npgsql
 @using TrackSure.AU.Models
 @inject UserManager<ApplicationUser> Users
 @inject SignInManager<ApplicationUser> SignIn
 @inject NavigationManager Navigation
+@inject ILogger<Login> Logger
 
 <PageTitle>Sign in | TrackSure AU</PageTitle>
 
@@ -39,19 +41,31 @@
 
     private async Task SignInAsync()
     {
-        var user = await Users.FindByEmailAsync(Input.Email.Trim());
-        if (user is { IsActive: true })
+        bool signedIn;
+        try
         {
-            var result = await SignIn.PasswordSignInAsync(user, Input.Password, isPersistent: false, lockoutOnFailure: true);
-            if (result.Succeeded)
-            {
-                Navigation.NavigateTo("/dashboard", forceLoad: true);
-                return;
-            }
+            var user = await Users.FindByEmailAsync(Input.Email.Trim());
+            signedIn = user is { IsActive: true } &&
+                (await SignIn.PasswordSignInAsync(user, Input.Password, isPersistent: false, lockoutOnFailure: true)).Succeeded;
+        }
+        catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException)
+        {
+            Logger.LogError(exception, "The sign-in store was unavailable.");
+            Error = "Sign-in is temporarily unavailable. Try again shortly.";
+            return;
+        }
+        finally
+        {
+            Input.Password = "";
+        }
+
+        if (signedIn)
+        {
+            Navigation.NavigateTo("/dashboard", forceLoad: true);
+            return;
         }
 
         Error = "Sign-in failed. Check your details or contact the transport office.";
-        Input.Password = "";
     }
 
     private sealed class LoginInput

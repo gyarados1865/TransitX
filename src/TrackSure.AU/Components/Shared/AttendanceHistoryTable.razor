@@ -12,7 +12,7 @@ else
             <tbody>
                 @foreach (var record in Records)
                 {
-                    <tr><td>@record.Date.ToString("dd MMM yyyy")</td><th scope="row">@record.Route</th>
+                    <tr><td class="table-date">@record.Date.ToString("dd MMM yyyy")</td><th scope="row">@record.Route</th>
                         <td>@record.Departure.ToString("HH:mm")</td><td><RecordStatus Status="record.Status" /></td></tr>
                 }
             </tbody>

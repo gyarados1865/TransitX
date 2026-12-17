@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 11
+
+- Verified the three-role HTTPS browser workflow and the full database regression suite.
+- Improved sign-in feedback, optional phone validation, mobile layout and visibility of completed trips.
+
 ## Milestone 10
 
 - Completed driver and student dashboards with live assignments, schedules and attendance.

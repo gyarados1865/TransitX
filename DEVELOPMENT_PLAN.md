@@ -1,6 +1,6 @@
 # TrackSure AU development plan
 
-Milestones 1 through 10 are verified. End-to-end testing and interface refinement are next.
+Milestones 1 through 11 are verified. The delivery documentation and final checkout are next.
 
 | Milestone | Work | Verification |
 | --- | --- | --- |

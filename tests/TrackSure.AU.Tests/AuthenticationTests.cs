@@ -2,10 +2,12 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using TrackSure.AU.Authorization;
 using TrackSure.AU.Data;
@@ -48,6 +50,20 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         using var response = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Contains("/login?", response.Headers.Location?.ToString());
+    }
+
+    [Fact]
+    public async Task SignInShowsARecoverableMessageWhenTheDatabaseIsUnavailable()
+    {
+        await using var host = application.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:TrackSure"] = "" })));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var attemptedPassword = $"Test!{Guid.NewGuid():N}9a";
+        using var response = await PostLoginAsync(client, "unavailable@example.test", attemptedPassword);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Sign-in is temporarily unavailable", html);
+        Assert.DoesNotContain(attemptedPassword, html);
     }
 
     [DatabaseFact]
@@ -237,6 +253,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
                 Email = studentEmail,
                 Password = password,
                 RegistrationNumber = fixture,
+                Phone = "+923001234567",
                 Department = "Computer Science",
                 Semester = 4,
                 RouteId = firstRoute.Id
@@ -254,9 +271,11 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             editor.Email = "invalid email";
             Assert.NotEmpty(await management.UpdateAsync(editor));
             editor.Email = studentEmail;
+            editor.Phone = " ";
             editor.RouteId = secondRoute.Id;
             editor.Semester = 5;
             Assert.Empty(await management.UpdateAsync(editor));
+            Assert.Null((await management.FindAsync(student.Id))?.Phone);
             Assert.Equal(5, Assert.Single((await management.ListAsync(fixture, null, secondRoute.Id, 1)).Items).Semester);
 
             Assert.Empty(await management.SetActiveAsync(student.Id, false));

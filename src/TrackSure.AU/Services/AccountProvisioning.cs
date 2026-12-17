@@ -45,7 +45,7 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
             FullName = input.FullName.Trim(),
             UserName = email,
             Email = email,
-            PhoneNumber = input.Phone?.Trim()
+            PhoneNumber = input.Phone
         };
 
         try

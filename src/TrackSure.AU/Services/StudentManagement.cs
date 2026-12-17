@@ -93,7 +93,7 @@ public sealed class StudentManagement(
         student.Semester = input.Semester;
         student.RouteId = input.RouteId;
         student.User.FullName = input.FullName.Trim();
-        student.User.PhoneNumber = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+        student.User.PhoneNumber = input.Phone;
         var email = input.Email.Trim();
         var emailChanged = !string.Equals(student.User.Email, email, StringComparison.OrdinalIgnoreCase);
         student.User.Email = email;
