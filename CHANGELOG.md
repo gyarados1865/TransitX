@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 8
+
+- Added trip assignments, optional schedule selection, cancellation and driver start and completion.
+- Enforced bus and driver overlap limits and single ongoing trips in PostgreSQL.
+
 ## Milestone 7
 
 - Added route and stop management, fixed stop positions and recurring route schedules.

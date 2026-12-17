@@ -40,7 +40,13 @@
 - Added route management, stop editing and reordering, and schedules with selected operating days and overnight arrivals.
 - Verified the Release build and 16 tests against Supabase. Covered stop ordering, duplicate positions, stop removal, schedule validation and route deactivation.
 
+## Milestone 8 complete
+
+- Added administrator trip assignments and history, cancellation and driver-only start and completion.
+- Applied the PostgreSQL trip assignment migration. The database rejects overlapping scheduled or ongoing assignments and simultaneous starts for the same bus or driver.
+- Verified the Release build and 19 tests against Supabase, including concurrent assignments, overnight overlap, adjacent time intervals and driver ownership.
+
 ## Next milestone
 
-- Implement trip assignments, conflict prevention and driver trip transitions.
+- Implement manual attendance, trip boarding lists and student history.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

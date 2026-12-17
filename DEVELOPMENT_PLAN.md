@@ -1,6 +1,6 @@
 # TrackSure AU development plan
 
-Milestones 1 through 7 are verified. Trip management is next.
+Milestones 1 through 8 are verified. Manual attendance is next.
 
 | Milestone | Work | Verification |
 | --- | --- | --- |

@@ -34,6 +34,14 @@ internal sealed class AdminTestSession : IAsyncDisposable
     public IServiceScopeFactory Scopes { get; }
     public PortalAccess Access { get; }
 
+    public async Task<PortalAccess> AccessForAsync(ApplicationUser user)
+    {
+        var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
+        var principal = await signIn.CreateUserPrincipalAsync(user);
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<IdentityOptions>>();
+        return new PortalAccess(new FixedAuthenticationState(principal), Contexts, options);
+    }
+
     public static async Task<AdminTestSession> CreateAsync(IServiceProvider services)
     {
         var scope = services.CreateAsyncScope();
