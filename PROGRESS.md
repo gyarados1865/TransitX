@@ -67,3 +67,12 @@
 
 - Documented Visual Studio setup, database migrations, local administrator provisioning, the three-role demonstration and the regression commands.
 - Recorded the delivery scope and milestone history in the [completion report](COMPLETION_REPORT.md).
+
+## Portal redesign
+
+- Added separate public entry points that open the correct dashboard after role-specific sign-in.
+- Added account access guidance and redesigned the public pages, administrative workspace, and driver and student portals using the supplied Material You reference.
+- Verified the Release build with zero warnings and errors and all 30 tests against the development test configuration. Checked portal navigation, sign-in, account help, image loading and viewport fit in Edge at 1280 and 390 pixels.
+- The [campus shuttle photograph](src/TrackSure.AU/wwwroot/images/campus-shuttle.jpg) was created with built-in ImageGen.
+
+> Photorealistic editorial photograph for a university transport portal, landscape 3:2. A modern clean white campus shuttle bus with a subtle deep teal lower stripe, seen three-quarter front, parked along the curb in front of a contemporary South Asian university building and landscaped trees. Calm warm morning sunlight, natural color, architectural magazine quality, realistic details. Bus centered slightly right, keep subject visible in a near-square crop. No text, lettering, logos, readable plates, graphics or watermark.

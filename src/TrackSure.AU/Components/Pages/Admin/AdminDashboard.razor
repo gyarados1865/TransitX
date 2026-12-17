@@ -7,9 +7,12 @@
 <PageTitle>Administrator dashboard | TrackSure AU</PageTitle>
 
 <main>
-    <PageHeader Title="Administrator dashboard" Description="Monitor transport activity, route coverage and attendance.">
+    <PageHeader Title="Administrator dashboard" Description="Monitor transport activity, route coverage and attendance." Featured="true">
         <Actions>
-            <a class="btn btn-primary" href="/admin/accounts">Create transport account</a>
+            <div class="heading-actions">
+                <a class="btn btn-outline-primary" href="/admin/trips">Manage trips</a>
+                <a class="btn btn-primary" href="/admin/accounts">Create transport account</a>
+            </div>
         </Actions>
     </PageHeader>
 
@@ -24,10 +27,10 @@
     else
     {
         <dl class="metric-grid" aria-label="Transport overview">
-            <MetricCard Label="Active students" Value="Data.Students" />
-            <MetricCard Label="Active drivers" Value="Data.Drivers" />
-            <MetricCard Label="Buses" Value="Data.Buses" />
-            <MetricCard Label="Active routes" Value="Data.Routes" />
+            <MetricCard Label="Active students" Value="Data.Students" Symbol="◎" Tone="teal" />
+            <MetricCard Label="Active drivers" Value="Data.Drivers" Symbol="↗" Tone="blue" />
+            <MetricCard Label="Buses" Value="Data.Buses" Symbol="▤" Tone="amber" />
+            <MetricCard Label="Active routes" Value="Data.Routes" Symbol="◇" Tone="violet" />
         </dl>
 
         <div class="dashboard-grid">
@@ -44,8 +47,12 @@
                 <dl class="inline-metrics">
                     <div><dt>Present</dt><dd>@Data.Present</dd></div>
                     <div><dt>Absent</dt><dd>@Data.Absent</dd></div>
-                    <div><dt>Attendance</dt><dd>@AttendanceRate</dd></div>
+                    <div><dt>Attendance</dt><dd>@(AttendanceRate?.ToString("P0") ?? "—")</dd></div>
                 </dl>
+                @if (AttendanceRate is decimal rate)
+                {
+                    <meter class="attendance-meter" min="0" max="1" value="@rate" aria-label="Attendance rate"></meter>
+                }
             </section>
         </div>
 
@@ -106,9 +113,9 @@
     private AdminDashboardData? Data { get; set; }
     private string? Error { get; set; }
 
-    private string AttendanceRate => Data is null || Data.Present + Data.Absent == 0
-        ? "—"
-        : ((decimal)Data.Present / (Data.Present + Data.Absent)).ToString("P0");
+    private decimal? AttendanceRate => Data is null || Data.Present + Data.Absent == 0
+        ? null
+        : (decimal)Data.Present / (Data.Present + Data.Absent);
 
     protected override async Task OnInitializedAsync()
     {

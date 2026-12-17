@@ -3,7 +3,7 @@
 <AuthorizeView>
     <Authorized>
         <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
-        <div class="portal-shell">
+        <div class="portal-shell" data-portal="@(context.User.IsInRole(PortalRoles.Admin) ? "admin" : context.User.IsInRole(PortalRoles.Driver) ? "driver" : "student")">
             <aside class="portal-sidebar">
                 <a class="portal-brand" href="/dashboard">
                     <span class="brand-mark" aria-hidden="true">TS</span>
@@ -24,22 +24,23 @@
                             <NavLink href="/admin/accounts">Transport accounts</NavLink>
                         </AuthorizeView>
                         <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">
-                            <NavLink href="/driver" Match="NavLinkMatch.All">Dashboard</NavLink>
-                            <NavLink href="/driver/trips">Assigned trips</NavLink>
+                            <NavLink href="/driver" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
+                            <NavLink href="/driver/trips"><span class="portal-nav-icon" aria-hidden="true">↗</span> Assigned trips</NavLink>
                         </AuthorizeView>
                         <AuthorizeView Roles="@PortalRoles.Student" Context="studentState">
-                            <NavLink href="/student" Match="NavLinkMatch.All">Dashboard</NavLink>
-                            <NavLink href="/student/attendance">Attendance</NavLink>
+                            <NavLink href="/student" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
+                            <NavLink href="/student/attendance"><span class="portal-nav-icon" aria-hidden="true">✓</span> Attendance</NavLink>
                         </AuthorizeView>
                     </nav>
                 </details>
             </aside>
             <div class="portal-main">
                 <header class="portal-topbar">
-                    <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administration" :
+                    <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administrator portal" :
                         context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
                     <div class="portal-profile">
-                        <span class="portal-user">@context.User.Identity?.Name</span>
+                        <span class="portal-avatar" aria-hidden="true">@((context.User.Identity?.Name ?? "U").FirstOrDefault('U').ToString().ToUpperInvariant())</span>
+                        <span class="portal-user" title="@context.User.Identity?.Name">@context.User.Identity?.Name</span>
                         <form action="/logout" method="post">
                             <AntiforgeryToken />
                             <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>

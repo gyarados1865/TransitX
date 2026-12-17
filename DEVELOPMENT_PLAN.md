@@ -2,6 +2,8 @@
 
 The completed project, test results, and published milestones are documented in the [completion report](COMPLETION_REPORT.md).
 
+The post-delivery interface update covers separate portal entry points, role-specific sign-in, account access guidance, and consistent desktop and mobile styling.
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |

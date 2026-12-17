@@ -1,9 +1,17 @@
-<div class="metric-card">
-    <dt>@Label</dt>
+<div class="metric-card" data-metric="@Tone">
+    <dt>
+        @if (Symbol is not null)
+        {
+            <span class="metric-symbol" aria-hidden="true">@Symbol</span>
+        }
+        @Label
+    </dt>
     <dd>@Value.ToString("N0")</dd>
 </div>
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter] public int Value { get; set; }
+    [Parameter] public string? Symbol { get; set; }
+    [Parameter] public string? Tone { get; set; }
 }

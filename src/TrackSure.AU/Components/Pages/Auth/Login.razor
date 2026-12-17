@@ -1,4 +1,6 @@
 @page "/login"
+@page "/login/{PortalSlug}"
+@layout Layout.PublicLayout
 @attribute [AllowAnonymous]
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
@@ -9,43 +11,74 @@
 @inject NavigationManager Navigation
 @inject ILogger<Login> Logger
 
-<PageTitle>Sign in | TrackSure AU</PageTitle>
+<PageTitle>@Heading | TrackSure AU</PageTitle>
 
-<main>
-    <a class="public-brand" href="/">TrackSure AU</a>
-    <h1>Sign in</h1>
-    @if (Error is not null)
-    {
-        <p class="alert alert-danger" role="alert">@Error</p>
-    }
-    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="portal-form">
-        <DataAnnotationsValidator />
-        <ValidationSummary />
-        <div>
-            <label for="login-email">Email</label>
-            <InputText id="login-email" type="email" autocomplete="username" @bind-Value="Input.Email" />
-        </div>
-        <div>
-            <label for="login-password">Password</label>
-            <input id="login-password" name="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
-        </div>
-        <button class="btn btn-primary" type="submit">Sign in</button>
-    </EditForm>
+<main class="entry-content">
+    <div class="entry-login">
+        <section class="entry-login-panel" aria-labelledby="signin-heading">
+            <a class="entry-back" href="/#portals">← All portals</a>
+            <h1 id="signin-heading">@Heading</h1>
+            @if (PortalSlug is not null && SelectedPortal is null)
+            {
+                <p>Choose a portal below to sign in.</p>
+            }
+            else
+            {
+                <p class="entry-login-description">@(SelectedPortal?.Description ?? "Sign in with your TrackSure AU account.")</p>
+                @if (Error is not null)
+                {
+                    <p class="alert alert-danger" role="alert">@Error</p>
+                }
+                <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="portal-form">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div>
+                        <label for="login-email">Email</label>
+                        <InputText id="login-email" type="email" autocomplete="username" @bind-Value="Input.Email" />
+                    </div>
+                    <div>
+                        <label for="login-password">Password</label>
+                        <input id="login-password" name="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
+                    </div>
+                    <button class="btn btn-primary" type="submit">Sign in</button>
+                </EditForm>
+                <p class="entry-help">Need an account? <a href="/account-access">Get account access</a></p>
+            }
+            <nav class="entry-role-switch" aria-label="Portal sign-in options">
+                @foreach (var portal in PortalDirectory.Entries)
+                {
+                    <a href="@portal.SignInPath" aria-current="@(portal == SelectedPortal ? "page" : null)">@portal.Name</a>
+                }
+            </nav>
+        </section>
+        <div class="entry-photo entry-login-photo" aria-hidden="true"></div>
+    </div>
 </main>
 
 @code {
+    [Parameter] public string? PortalSlug { get; set; }
+
     [SupplyParameterFromForm(FormName = "login")]
     private LoginInput Input { get; set; } = new();
 
     private string? Error { get; set; }
+    private PortalEntry? SelectedPortal => PortalDirectory.Find(PortalSlug);
+    private string Heading => SelectedPortal is { } portal ? $"{portal.Name} sign-in" : "Sign in";
 
     private async Task SignInAsync()
     {
+        var portal = SelectedPortal;
+        if (PortalSlug is not null && portal is null)
+        {
+            return;
+        }
+
         bool signedIn;
         try
         {
             var user = await Users.FindByEmailAsync(Input.Email.Trim());
             signedIn = user is { IsActive: true } &&
+                (portal is null || await Users.IsInRoleAsync(user, portal.Role)) &&
                 (await SignIn.PasswordSignInAsync(user, Input.Password, isPersistent: false, lockoutOnFailure: true)).Succeeded;
         }
         catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException)
@@ -61,7 +94,7 @@
 
         if (signedIn)
         {
-            Navigation.NavigateTo("/dashboard", forceLoad: true);
+            Navigation.NavigateTo(portal?.DashboardPath ?? "/dashboard", forceLoad: true);
             return;
         }
 

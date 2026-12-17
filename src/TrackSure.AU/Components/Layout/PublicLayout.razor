@@ -1,0 +1,18 @@
+@inherits LayoutComponentBase
+
+<div class="entry-site">
+    <header class="entry-header">
+        <a class="entry-brand" href="/">
+            <span class="brand-mark" aria-hidden="true">TS</span>
+            <span>TrackSure AU</span>
+        </a>
+        <nav aria-label="Public navigation">
+            <a href="/#portals">Portals</a>
+            <a href="/account-access">Account help</a>
+            <AuthorizeView>
+                <Authorized><a class="btn btn-primary" href="/dashboard">My dashboard</a></Authorized>
+            </AuthorizeView>
+        </nav>
+    </header>
+    @Body
+</div>

@@ -53,6 +53,8 @@ Enter your name, email, and a password with at least 12 characters, including up
 
 ## Demonstrate the application
 
+The landing page links to separate sign-ins for [Students](https://localhost:7018/login/student), [Drivers](https://localhost:7018/login/driver), and [Administrators](https://localhost:7018/login/admin). A successful role-specific sign-in opens that role's dashboard directly. The [account-access page](https://localhost:7018/account-access) explains how students and drivers obtain credentials from their transport administrator.
+
 | Role | Workflows |
 | --- | --- |
 | Administrator | Review the live dashboard, manage student and driver accounts, register buses, configure route stops and schedules, assign and cancel trips, and review or correct attendance. |

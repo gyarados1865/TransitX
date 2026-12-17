@@ -92,9 +92,15 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             Assert.Equal(HttpStatusCode.OK, wrongPassword.StatusCode);
             Assert.Contains("Sign-in failed", await wrongPassword.Content.ReadAsStringAsync());
 
-            using var login = await PostLoginAsync(client, email, password);
+            using var wrongPortal = await PostLoginAsync(client, email, password, "/login/driver");
+            Assert.Equal(HttpStatusCode.OK, wrongPortal.StatusCode);
+            Assert.Contains("Sign-in failed", await wrongPortal.Content.ReadAsStringAsync());
+            using var challengeAfterWrongPortal = await client.GetAsync("/student");
+            Assert.Equal(HttpStatusCode.Redirect, challengeAfterWrongPortal.StatusCode);
+
+            using var login = await PostLoginAsync(client, email, password, "/login/student");
             Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-            Assert.Equal("/dashboard", new Uri(client.BaseAddress!, login.Headers.Location!).AbsolutePath);
+            Assert.Equal("/student", new Uri(client.BaseAddress!, login.Headers.Location!).AbsolutePath);
 
             using var admin = await client.GetAsync("/admin/accounts");
             Assert.Equal(HttpStatusCode.Redirect, admin.StatusCode);
@@ -307,15 +313,30 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         }
     }
 
+    [Theory]
+    [InlineData("student", "Student")]
+    [InlineData("driver", "Driver")]
+    [InlineData("admin", "Administrator")]
+    public async Task EachPortalHasADiscoverableSignIn(string slug, string name)
+    {
+        using var client = CreateClient();
+        var path = $"/login/{slug}";
+        Assert.Contains($"href=\"{path}\"", await client.GetStringAsync("/"));
+        var signIn = await client.GetStringAsync(path);
+        Assert.Contains($"{name} sign-in", signIn);
+        Assert.Contains("href=\"/account-access\"", signIn);
+        Assert.NotEmpty(HiddenInput(signIn, "__RequestVerificationToken"));
+    }
+
     private HttpClient CreateClient() => application.CreateClient(new WebApplicationFactoryClientOptions
     {
         AllowAutoRedirect = false
     });
 
-    private static async Task<HttpResponseMessage> PostLoginAsync(HttpClient client, string email, string password)
+    private static async Task<HttpResponseMessage> PostLoginAsync(HttpClient client, string email, string password, string path = "/login")
     {
-        var form = await client.GetStringAsync("/login");
-        return await client.PostAsync("/login", new FormUrlEncodedContent(
+        var form = await client.GetStringAsync(path);
+        return await client.PostAsync(path, new FormUrlEncodedContent(
         [
             new("__RequestVerificationToken", HiddenInput(form, "__RequestVerificationToken")),
             new("_handler", HiddenInput(form, "_handler")),

@@ -1,5 +1,10 @@
 # Changelog
 
+## Portal redesign
+
+- Added dedicated Student, Driver and Administrator sign-in pages and account access guidance.
+- Applied Material You-inspired typography, tonal surfaces and navigation across the public site and signed-in portals.
+
 ## Milestone 12
 
 - Published the Visual Studio setup guide, demonstration steps and project completion report.

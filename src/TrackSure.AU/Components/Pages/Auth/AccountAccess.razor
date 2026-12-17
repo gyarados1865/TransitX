@@ -1,0 +1,22 @@
+@page "/account-access"
+@layout Layout.PublicLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>Account access | TrackSure AU</PageTitle>
+
+<main class="entry-content">
+    <section class="entry-access" aria-labelledby="access-heading">
+        <h1 id="access-heading">Get account access</h1>
+        <p>Contact your university transport office or TrackSure AU administrator to have an account issued. Once your account is ready, sign in with the email and password they give you.</p>
+        <dl class="access-roles">
+            <div><dt>Students</dt><dd>Provide your student registration number and university email so the administrator can link your route.</dd></div>
+            <div><dt>Drivers</dt><dd>Provide your email and license number so the administrator can create your driver profile.</dd></div>
+        </dl>
+        <div class="entry-access-actions">
+            <a class="btn btn-primary" href="/#portals">Choose your portal</a>
+            <AuthorizeView Roles="@PortalRoles.Admin">
+                <a class="btn btn-outline-primary" href="/admin/accounts">Create transport account</a>
+            </AuthorizeView>
+        </div>
+    </section>
+</main>
