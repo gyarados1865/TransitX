@@ -10,6 +10,7 @@ artifacts/
 # Local dependency caches
 .dotnet-local/
 .nuget-local/
+supabase/.temp/
 
 # Local configuration
 .env

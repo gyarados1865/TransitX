@@ -1,5 +1,11 @@
 # Changelog
 
+## Milestone 3
+
+- Added Identity sign-in, sign-out and protected Admin, Driver and Student views.
+- Added local first-administrator setup and protected creation of accounts with driver or student profiles.
+- Tested sign-in and access rules against the Supabase development database.
+
 ## Milestone 2
 
 - Added the PostgreSQL transport and Identity schema, the initial EF Core migration and secure configuration for Supabase.

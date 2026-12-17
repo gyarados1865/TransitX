@@ -1,5 +1,17 @@
 ﻿@inherits LayoutComponentBase
 
+<AuthorizeView>
+    <Authorized>
+        <header>
+            <a href="/">TrackSure AU</a>
+            <form action="/logout" method="post">
+                <AntiforgeryToken />
+                <button type="submit">Sign out</button>
+            </form>
+        </header>
+    </Authorized>
+</AuthorizeView>
+
 @Body
 
 <div id="blazor-error-ui" data-nosnippet>

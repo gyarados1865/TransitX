@@ -40,4 +40,16 @@ dotnet test TrackSure.AU.sln
 Remove-Item Env:TRACKSURE_RUN_DATABASE_TESTS
 ```
 
+## Provision the first administrator
+
+After applying migrations, use the development machine's PowerShell window. The setup command prompts for a name, email and password. Password entry is hidden and Identity stores its hash.
+
+```powershell
+dotnet run --project src/TrackSure.AU --launch-profile http -- --provision-admin
+```
+
+Enter a password with at least 12 characters, including uppercase, lowercase, a digit and a symbol. Setup creates the three portal roles and the first administrator in one transaction. Once an administrator exists, the setup command declines further administrator creation.
+
+Start the web app and sign in with the new account. Administrators can create Driver and Student accounts from **Create a transport account**. Student account setup requires an active route.
+
 See [current progress](PROGRESS.md) for verification and blockers.

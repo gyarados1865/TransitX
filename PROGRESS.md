@@ -14,7 +14,13 @@
 - Generated and applied `20261217143327_InitialDatabase` against the live development database. The EF model matches the migration snapshot.
 - Built the Release solution with zero compiler warnings or errors and passed both hosted integration tests. They verified bus CRUD and PostgreSQL rejection of nonpositive bus capacity.
 
+## Milestone 3 complete
+
+- Added ASP.NET Core Identity sign-in, antiforgery-protected sign-out, role-specific routing, local first-administrator setup and administrator-only account provisioning.
+- Verified all eight tests against the dedicated Supabase project. The checks cover anonymous challenges, valid and invalid sign-in, inactive accounts, denied cross-role access, sign-out, protected provisioning and PostgreSQL CRUD and integrity.
+- The project has no permanent administrator yet. The documented setup prompts for the administrator's own credentials locally.
+
 ## Next milestone
 
-- Implement ASP.NET Core Identity sign-in, role and account provisioning, and protected operations.
+- Build the responsive portal layout and database-driven administrator dashboard.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

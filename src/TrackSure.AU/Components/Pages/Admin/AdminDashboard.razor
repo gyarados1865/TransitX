@@ -1,0 +1,9 @@
+@page "/admin"
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+
+<PageTitle>Administrator dashboard | TrackSure AU</PageTitle>
+
+<main>
+    <h1>Administrator dashboard</h1>
+    <a href="/admin/accounts">Create a transport account</a>
+</main>

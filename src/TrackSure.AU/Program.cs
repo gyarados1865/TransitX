@@ -1,8 +1,15 @@
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using TrackSure.AU.Authorization;
 using TrackSure.AU.Components;
 using TrackSure.AU.Data;
+using TrackSure.AU.Models;
+using TrackSure.AU.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionAdmin = args.Contains("--provision-admin", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--provision-admin").ToArray());
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -10,8 +17,35 @@ builder.Services.AddRazorComponents()
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("TrackSure"),
         postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 12;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/login";
+    options.AccessDeniedPath = "/access-denied";
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(2));
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, PortalAuthenticationStateProvider>();
+builder.Services.AddScoped<PortalAccess>();
+builder.Services.AddScoped<AccountProvisioning>();
 
 var app = builder.Build();
+
+if (provisionAdmin)
+{
+    Environment.ExitCode = await AdministratorSetup.RunAsync(app.Services);
+    return;
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -21,13 +55,29 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
-
-
+if (!app.Environment.IsDevelopment() || app.Configuration["HTTPS_PORT"] is not null)
+{
+    app.UseHttpsRedirection();
+}
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
+
+app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, SignInManager<ApplicationUser> signIn) =>
+{
+    if (!await antiforgery.IsRequestValidAsync(context))
+    {
+        return Results.BadRequest();
+    }
+
+    await signIn.SignOutAsync();
+    return Results.LocalRedirect("/login");
+}).RequireAuthorization();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+public partial class Program { }

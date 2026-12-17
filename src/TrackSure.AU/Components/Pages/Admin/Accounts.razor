@@ -1,0 +1,142 @@
+@page "/admin/accounts"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@using TrackSure.AU.Services
+@using TrackSure.AU.ViewModels
+@inject AccountProvisioning AccountsService
+@inject ILogger<Accounts> Logger
+
+<PageTitle>Create account | TrackSure AU</PageTitle>
+
+<main>
+    <h1>Create a transport account</h1>
+    @if (Message is not null)
+    {
+        <p role="status">@Message</p>
+    }
+    @if (Errors.Count > 0)
+    {
+        <ul role="alert">
+            @foreach (var error in Errors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    }
+    @if (Routes is null && Errors.Count == 0)
+    {
+        <p role="status">Loading routes…</p>
+    }
+    else if (Routes is not null)
+    {
+        <EditForm Model="Input" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <fieldset disabled="@Saving">
+                <div><label for="account-name">Full name</label>
+                    <InputText id="account-name" @bind-Value="Input.FullName" /></div>
+                <div><label for="account-email">Email</label>
+                    <InputText id="account-email" type="email" @bind-Value="Input.Email" /></div>
+                <div><label for="account-phone">Phone</label>
+                    <InputText id="account-phone" type="tel" @bind-Value="Input.Phone" /></div>
+                <div><label for="account-password">Initial password</label>
+                    <InputText id="account-password" type="password" autocomplete="new-password" @bind-Value="Input.Password" /></div>
+                <div><label for="account-role">Role</label>
+                    <InputSelect id="account-role" @bind-Value="Input.Role">
+                        <option value="@PortalRoles.Student">Student</option>
+                        <option value="@PortalRoles.Driver">Driver</option>
+                    </InputSelect>
+                </div>
+                @if (Input.Role == PortalRoles.Driver)
+                {
+                    <div><label for="account-license">License number</label>
+                        <InputText id="account-license" @bind-Value="Input.LicenseNumber" /></div>
+                }
+                else
+                {
+                    <div><label for="account-registration">Registration number</label>
+                        <InputText id="account-registration" @bind-Value="Input.RegistrationNumber" /></div>
+                    <div><label for="account-department">Department</label>
+                        <InputText id="account-department" @bind-Value="Input.Department" /></div>
+                    <div><label for="account-semester">Semester</label>
+                        <InputNumber id="account-semester" min="1" @bind-Value="Input.Semester" /></div>
+                    <div><label for="account-route">Route</label>
+                        <InputSelect id="account-route" @bind-Value="Input.RouteId">
+                            <option value="0">Select a route</option>
+                            @foreach (var route in Routes)
+                            {
+                                <option value="@route.Id">@route.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    @if (Routes.Count == 0)
+                    {
+                        <p>Add an active route before creating a student account.</p>
+                    }
+                }
+                <button type="submit" disabled="@(Input.Role == PortalRoles.Student && Routes.Count == 0)">
+                    @(Saving ? "Creating account…" : "Create account")
+                </button>
+            </fieldset>
+        </EditForm>
+    }
+</main>
+
+@code {
+    private AccountInput Input { get; set; } = new();
+    private IReadOnlyList<AccountProvisioning.RouteOption>? Routes { get; set; }
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private string? Message { get; set; }
+    private bool Saving { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Routes = await AccountsService.GetRoutesAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Errors = ["Your session no longer has administrator access."];
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not load active routes for account provisioning.");
+            Errors = ["Routes could not be loaded. Try again."];
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Saving)
+        {
+            return;
+        }
+
+        Saving = true;
+        Message = null;
+        try
+        {
+            Errors = await AccountsService.CreateAsync(Input);
+            if (Errors.Count == 0)
+            {
+                Message = "Account created.";
+                Input = new();
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Errors = ["Your session no longer has administrator access."];
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Transport account provisioning failed.");
+            Errors = ["The account could not be created. Try again."];
+        }
+        finally
+        {
+            Input.Password = "";
+            Saving = false;
+        }
+    }
+}
