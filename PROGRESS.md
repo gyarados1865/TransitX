@@ -98,3 +98,9 @@
 - Added the TrackSure AU logo as an inline SVG component (`BrandLogo`) and as `favicon.svg`. It shows a dotted route from a start point to a location pin with a check mark.
 - Added light and dark themes. `js/theme.js` toggles Bootstrap's `data-bs-theme` and stores the choice in the `ts-theme` cookie. `App.razor` renders the saved theme on the server so it holds across enhanced navigation without a flash. The stylesheets now use shared colour tokens instead of fixed colours.
 - Verified the Release build with zero warnings and errors and all 42 tests against Supabase. New tests cover server rendering of the saved theme, rejection of unknown cookie values, and the logo, toggle and favicon markup. Checked the home, sign-in and student pages in both themes at 1280 pixels and the student dashboard at 375 pixels without horizontal overflow.
+
+## Profile settings
+
+- Added `/profile` for Admin, Driver and Student accounts. `ProfileService` takes the account only from the verified sign-in and checks its security stamp and active status. A details or password change reissues the sign-in cookie, so the header name updates and the session survives the stamp rotation.
+- Profile pictures are stored in `ProfilePictures` (one row per user, removed with the account). Database checks limit the type to JPEG, PNG or WebP and the size to 1 MB. Uploads are checked by file signature, not by the declared type, and require an antiforgery token. `/account/avatar` serves the picture, or an initials badge, with an ETag, `nosniff` and a sandboxing content policy.
+- Verified the Release build with zero warnings and errors and all 55 tests against Supabase. New tests cover anonymous access, signature checks, oversize and unsupported uploads, ETag revalidation, picture removal, details saving and password change.

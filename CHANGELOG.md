@@ -1,5 +1,10 @@
 # Changelog
 
+## Profile settings
+
+- Added a profile settings page for every role, opened from the name and picture in the portal header. Members can change their name, phone number and password, and upload or remove a profile picture (JPEG, PNG or WebP up to 1 MB).
+- Added migration `20261217225110_AddProfilePictures` for the new `ProfilePictures` table.
+
 ## Logo and themes
 
 - Added the TrackSure AU logo: a route-to-pin mark used in both headers and as the site icon.

@@ -19,6 +19,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<TripStudent> TripStudents => Set<TripStudent>();
     public DbSet<Attendance> Attendance => Set<Attendance>();
     public DbSet<RegistrationRequest> RegistrationRequests => Set<RegistrationRequest>();
+    public DbSet<ProfilePicture> ProfilePictures => Set<ProfilePicture>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {

@@ -289,7 +289,39 @@ a { color: var(--portal-accent); }
 .portal-menu nav a.active { box-shadow: none; border-color: var(--ts-nav-active-line); }
 .portal-nav-icon { display: inline-block; min-width: 1.2rem; text-align: center; }
 .portal-topbar { min-height: 4.6rem; }
-.portal-avatar { width: 2rem; height: 2rem; border-radius: 50%; font-size: .8rem; flex: none; }
+.portal-avatar { width: 2rem; height: 2rem; border-radius: 50%; font-size: .8rem; flex: none; object-fit: cover; background: var(--ts-accent-soft); }
+.portal-account {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-width: 0;
+    padding: .2rem .65rem .2rem .2rem;
+    border-radius: 2rem;
+    text-decoration: none;
+}
+.portal-account:hover { background: var(--ts-surface-2); }
+.portal-account:hover .portal-user { color: var(--portal-ink); }
+
+/* Profile settings */
+.profile-layout { display: grid; grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.profile-stack { display: grid; gap: 1rem; }
+.profile-card { text-align: center; }
+.profile-picture {
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--ts-accent-soft);
+    border: 4px solid var(--ts-surface);
+    box-shadow: 0 0 0 2px var(--ts-accent-line);
+}
+.profile-card h2 { margin: 1rem 0 .2rem; font-size: 1.3rem; }
+.profile-email { margin: 0 0 .6rem; color: var(--portal-muted); overflow-wrap: anywhere; }
+.profile-upload { margin-top: 1.1rem; text-align: left; }
+.profile-upload label { margin-top: 0; }
+.profile-upload button[type="submit"] { width: 100%; }
+.profile-remove .btn { width: 100%; margin-top: .5rem; }
+.profile-subheading { margin: 1.6rem 0 .75rem; font-size: 1rem; font-weight: 700; }
 .portal-label { font-weight: 740; color: var(--portal-ink); }
 .page-heading-featured {
     min-height: 10.5rem;
@@ -359,7 +391,9 @@ a { color: var(--portal-accent); }
         background-image: linear-gradient(rgb(31 22 51 / 70%), #1f1633), url("images/campus-shuttle.jpg");
     }
     .entry-card-grid { grid-template-columns: 1fr; }
-    .portal-topbar .portal-avatar { display: none; }
+    .portal-topbar .portal-user { display: none; }
+    .portal-account { padding: .2rem; }
+    .profile-layout { grid-template-columns: minmax(0, 1fr); }
     .portal-profile { max-width: none; }
     .portal-topbar .portal-label { flex-shrink: 1; white-space: normal; }
     .portal-menu summary { color: var(--ts-nav-ink); }

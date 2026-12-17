@@ -28,7 +28,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
     })
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddClaimsPrincipalFactory<PortalClaimsFactory>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/login";
@@ -53,6 +54,7 @@ builder.Services.AddScoped<AuthenticationStateProvider, PortalAuthenticationStat
 builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddScoped<StudentManagement>();
 builder.Services.AddScoped<DriverManagement>();
@@ -100,6 +102,7 @@ app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, Sig
     await signIn.SignOutAsync();
     return Results.LocalRedirect("/login");
 }).RequireAuthorization();
+app.MapAccountEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

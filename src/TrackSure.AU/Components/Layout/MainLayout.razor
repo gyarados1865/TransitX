@@ -39,8 +39,10 @@
                         context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
                     <div class="portal-profile">
                         <ThemeToggle />
-                        <span class="portal-avatar" aria-hidden="true">@((context.User.Identity?.Name ?? "U").FirstOrDefault('U').ToString().ToUpperInvariant())</span>
-                        <span class="portal-user" title="@context.User.Identity?.Name">@context.User.Identity?.Name</span>
+                        <a class="portal-account" href="/profile" title="Profile settings" aria-label="Profile settings">
+                            <img class="portal-avatar" src="/account/avatar" alt="" width="32" height="32" />
+                            <span class="portal-user">@(context.User.FindFirst(PortalClaimsFactory.FullNameClaim)?.Value ?? context.User.Identity?.Name)</span>
+                        </a>
                         <form action="/logout" method="post">
                             <AntiforgeryToken />
                             <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>

@@ -350,6 +350,33 @@ namespace TrackSure.AU.Data.Migrations
                     b.ToTable("Drivers", "tracksure");
                 });
 
+            modelBuilder.Entity("TrackSure.AU.Models.ProfilePicture", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("ProfilePictures", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProfilePictures_ContentType", "\"ContentType\" IN ('image/jpeg', 'image/png', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_ProfilePictures_Size", "octet_length(\"Content\") BETWEEN 1 AND 1048576");
+                        });
+                });
+
             modelBuilder.Entity("TrackSure.AU.Models.RegistrationRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -720,6 +747,15 @@ namespace TrackSure.AU.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TrackSure.AU.Models.ProfilePicture", b =>
+                {
+                    b.HasOne("TrackSure.AU.Models.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("TrackSure.AU.Models.ProfilePicture", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TrackSure.AU.Models.RegistrationRequest", b =>
