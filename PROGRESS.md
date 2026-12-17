@@ -25,7 +25,12 @@
 - Added the responsive role-aware portal layout, local Bootstrap assets, reusable components and database-driven administrator overview.
 - Verified that creating a driver changes the live dashboard count. Reviewed the authenticated dashboard in Edge at 1280 and 390 pixels. At both widths the page fit the viewport and the interactive account form switched between Student and Driver fields.
 
+## Milestone 5 complete
+
+- Added the administrator student directory with search, department and route filters, pagination, profile editing and account deactivation and reactivation.
+- Verified the Release build and all ten tests against Supabase. Student tests covered linked account creation, duplicate rejection, contact validation, route changes, access changes and anonymous denial.
+
 ## Next milestone
 
-- Implement student management, search, route assignment and deactivation.
+- Implement driver and bus management and review of vehicle assignments.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

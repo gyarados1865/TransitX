@@ -1,6 +1,6 @@
 # TrackSure AU development plan
 
-Milestones 1 through 4 are verified. Student management is next.
+Milestones 1 through 5 are verified. Driver and bus management is next.
 
 | Milestone | Work | Verification |
 | --- | --- | --- |

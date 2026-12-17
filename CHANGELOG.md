@@ -1,5 +1,9 @@
 # Changelog
 
+## Milestone 5
+
+- Added student directory search, route and department filters, profile editing and reversible account deactivation.
+
 ## Milestone 4
 
 - Added a responsive portal shell with role-aware navigation and reusable dashboard components.

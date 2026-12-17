@@ -39,6 +39,7 @@ builder.Services.AddScoped<AuthenticationStateProvider, PortalAuthenticationStat
 builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<AdminDashboardService>();
+builder.Services.AddScoped<StudentManagement>();
 
 var app = builder.Build();
 

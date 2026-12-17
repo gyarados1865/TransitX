@@ -28,6 +28,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     [Theory]
     [InlineData("/admin")]
     [InlineData("/admin/accounts")]
+    [InlineData("/admin/students")]
     [InlineData("/driver")]
     [InlineData("/student")]
     public async Task AnonymousVisitorsAreChallenged(string path)
@@ -178,6 +179,102 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         public ClaimsPrincipal User { get; set; } = new(new ClaimsIdentity());
 
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User));
+    }
+
+    [DatabaseFact]
+    public async Task AdministratorCanFilterEditAndDeactivateStudent()
+    {
+        await using var scope = application.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var users = services.GetRequiredService<UserManager<ApplicationUser>>();
+        var signIn = services.GetRequiredService<SignInManager<ApplicationUser>>();
+        var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
+        foreach (var role in new[] { PortalRoles.Admin, PortalRoles.Student })
+        {
+            if (!await roles.RoleExistsAsync(role))
+            {
+                Assert.True((await roles.CreateAsync(new IdentityRole(role))).Succeeded);
+            }
+        }
+
+        var fixture = Guid.NewGuid().ToString("N");
+        var adminEmail = $"student-admin-{fixture}@example.test";
+        var studentEmail = $"student-test-{fixture}@example.test";
+        var password = $"Test!{Guid.NewGuid():N}9a";
+        var admin = new ApplicationUser { UserName = adminEmail, Email = adminEmail, FullName = "Student test administrator" };
+        var firstRoute = new TransportRoute { RouteName = $"First route {fixture}", StartPoint = "Campus", EndPoint = "Station" };
+        var secondRoute = new TransportRoute { RouteName = $"Second route {fixture}", StartPoint = "Campus", EndPoint = "Library" };
+        db.Routes.AddRange(firstRoute, secondRoute);
+        await db.SaveChangesAsync();
+        Assert.True((await users.CreateAsync(admin, password)).Succeeded);
+
+        try
+        {
+            Assert.True((await users.AddToRoleAsync(admin, PortalRoles.Admin)).Succeeded);
+            var state = new TestAuthenticationState { User = await signIn.CreateUserPrincipalAsync(admin) };
+            var contexts = services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+            var scopes = services.GetRequiredService<IServiceScopeFactory>();
+            var access = new PortalAccess(state, contexts, services.GetRequiredService<IOptions<IdentityOptions>>());
+            var provisioning = new AccountProvisioning(access, scopes);
+            var management = new StudentManagement(access, contexts, scopes);
+
+            var input = new AccountInput
+            {
+                Role = PortalRoles.Student,
+                FullName = "Temporary student",
+                Email = studentEmail,
+                Password = password,
+                RegistrationNumber = fixture,
+                Department = "Computer Science",
+                Semester = 4,
+                RouteId = firstRoute.Id
+            };
+            Assert.Empty(await provisioning.CreateAsync(input));
+            input.Email = $"duplicate-student-{fixture}@example.test";
+            Assert.NotEmpty(await provisioning.CreateAsync(input));
+            Assert.Null(await users.FindByEmailAsync(input.Email));
+
+            var page = await management.ListAsync(fixture, "computer", firstRoute.Id, 1);
+            var student = Assert.Single(page.Items);
+            Assert.Empty((await management.ListAsync(fixture, "computer", secondRoute.Id, 1)).Items);
+            var editor = await management.FindAsync(student.Id);
+            Assert.NotNull(editor);
+            editor.Email = "invalid email";
+            Assert.NotEmpty(await management.UpdateAsync(editor));
+            editor.Email = studentEmail;
+            editor.RouteId = secondRoute.Id;
+            editor.Semester = 5;
+            Assert.Empty(await management.UpdateAsync(editor));
+            Assert.Equal(5, Assert.Single((await management.ListAsync(fixture, null, secondRoute.Id, 1)).Items).Semester);
+
+            Assert.Empty(await management.SetActiveAsync(student.Id, false));
+            Assert.False(Assert.Single((await management.ListAsync(fixture, null, 0, 1)).Items).IsActive);
+            Assert.Empty(await management.SetActiveAsync(student.Id, true));
+            Assert.True(Assert.Single((await management.ListAsync(fixture, null, 0, 1)).Items).IsActive);
+
+            using var client = CreateClient();
+            using var login = await PostLoginAsync(client, adminEmail, password);
+            Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+            var directory = await client.GetStringAsync("/admin/students");
+            Assert.Contains("Student directory", directory);
+            Assert.Contains("Temporary student", directory);
+
+            state.User = new ClaimsPrincipal(new ClaimsIdentity());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => management.FindAsync(student.Id));
+        }
+        finally
+        {
+            var student = await users.FindByEmailAsync(studentEmail);
+            if (student is not null)
+            {
+                await db.Students.Where(record => record.UserId == student.Id).ExecuteDeleteAsync();
+                Assert.True((await users.DeleteAsync(student)).Succeeded);
+            }
+            Assert.True((await users.DeleteAsync(admin)).Succeeded);
+            db.Routes.RemoveRange(firstRoute, secondRoute);
+            await db.SaveChangesAsync();
+        }
     }
 
     private HttpClient CreateClient() => application.CreateClient(new WebApplicationFactoryClientOptions

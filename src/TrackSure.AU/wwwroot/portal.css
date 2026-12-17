@@ -321,6 +321,24 @@ summary:focus-visible,
 
 .portal-form button[type="submit"] { margin-top: 1rem; }
 
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.filter-bar > div { flex: 1 1 11rem; }
+.filter-bar label { margin-bottom: .3rem; font-size: .88rem; font-weight: 600; }
+.table-actions { min-width: 10rem; }
+.table-actions .btn { margin: .15rem .2rem .15rem 0; }
+.editor-panel { margin-bottom: 1rem; }
+.editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 0 1rem; }
+.editor-actions { display: flex; gap: .5rem; margin-top: 1rem; }
+.portal-form .editor-actions button[type="submit"] { margin: 0; }
+.portal-pagination { display: flex; justify-content: flex-end; align-items: center; gap: .7rem; margin-top: 1rem; }
+
 .skip-link {
     position: absolute;
     top: .5rem;
