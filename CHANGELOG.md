@@ -1,5 +1,10 @@
 # Changelog
 
+## Rename to TransitX
+
+- Renamed the product from TrackSure AU to TransitX across the interface, logo, documentation, solution, projects and namespaces.
+- The connection string setting is now `ConnectionStrings:TransitX` (`ConnectionStrings__TransitX` on deployment), and the database test switch is `TRANSITX_RUN_DATABASE_TESTS`.
+
 ## Profile settings
 
 - Added a profile settings page for every role, opened from the name and picture in the portal header. Members can change their name, phone number and password, and upload or remove a profile picture (JPEG, PNG or WebP up to 1 MB).
@@ -7,7 +12,7 @@
 
 ## Logo and themes
 
-- Added the TrackSure AU logo: a route-to-pin mark used in both headers and as the site icon.
+- Added the TransitX logo: a route-to-pin mark used in both headers and as the site icon.
 - Added light and dark themes with a header toggle. The choice is remembered per browser, and a first visit follows the device setting.
 
 ## Interface cleanup
@@ -82,5 +87,5 @@
 
 ## Milestone 1
 
-- Established the TrackSure AU Blazor Interactive Server foundation and Visual Studio solution.
+- Established the TransitX Blazor Interactive Server foundation and Visual Studio solution.
 - Recorded the development milestones and initial schema requirements.

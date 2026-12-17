@@ -1,0 +1,43 @@
+@using TransitX.Services
+
+<div class="table-responsive" role="region" tabindex="0" aria-label="Trip records">
+    <table class="table portal-table">
+        <thead><tr><th scope="col">Route</th><th scope="col">Bus</th>
+            @if (ShowDriver)
+            {
+                <th scope="col">Driver</th>
+            }
+            <th scope="col">Date</th><th scope="col">Departure</th><th scope="col">Arrival</th>
+            <th scope="col">Status</th>
+            @if (Actions is not null)
+            {
+                <th scope="col">Actions</th>
+            }
+        </tr></thead>
+        <tbody>
+            @foreach (var trip in Trips)
+            {
+                <tr @key="trip.Id">
+                    <th scope="row">@trip.Route</th><td>@trip.Bus</td>
+                    @if (ShowDriver)
+                    {
+                        <td>@trip.Driver</td>
+                    }
+                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy")</td><td>@trip.Start.ToString("HH:mm")</td>
+                    <td>@trip.End.ToString("HH:mm") @(trip.End < trip.Start ? "(next day)" : null)</td>
+                    <td><RecordStatus Status="trip.Status" /></td>
+                    @if (Actions is not null)
+                    {
+                        <td class="table-actions">@Actions(trip)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TripRow> Trips { get; set; } = [];
+    [Parameter] public bool ShowDriver { get; set; } = true;
+    [Parameter] public RenderFragment<TripRow>? Actions { get; set; }
+}

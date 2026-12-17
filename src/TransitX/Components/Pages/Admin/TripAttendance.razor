@@ -1,0 +1,8 @@
+@page "/admin/trips/{TripId:int}/attendance"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+
+<PageTitle>Trip attendance | TransitX</PageTitle>
+<TripAttendanceEditor TripId="TripId" Administrative="true" />
+
+@code { [Parameter] public int TripId { get; set; } }

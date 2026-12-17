@@ -1,20 +1,20 @@
-# TrackSure AU
+# TransitX
 
-TrackSure AU is a university transport portal for the Visual Programming semester project. It uses Blazor Interactive Server, Bootstrap, ASP.NET Core Identity, and EF Core with Npgsql. Data lives in the dedicated Supabase PostgreSQL project.
+TransitX is a university transport portal for the Visual Programming semester project. It uses Blazor Interactive Server, Bootstrap, ASP.NET Core Identity, and EF Core with Npgsql. Data lives in the dedicated Supabase PostgreSQL project.
 
 ## Visual Studio 2022 setup
 
 Use Visual Studio 2022 17.14 with the **ASP.NET and web development** workload and the .NET 9 SDK. The project targets .NET 9 for compatibility with the semester environment. Microsoft has ended support for .NET 9. [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy)
 
-1. Open `TrackSure.AU.sln` and set **TrackSure.AU** as the startup project.
+1. Open `TransitX.sln` and set **TransitX** as the startup project.
 2. Configure the development database, apply migrations, and provision the administrator as described below.
 3. Select the **https** launch profile and press **F5**. The application opens at [https://localhost:7018](https://localhost:7018).
 
 From PowerShell in the repository directory, the equivalent launch commands are:
 
 ```powershell
-dotnet build TrackSure.AU.sln
-dotnet run --project src/TrackSure.AU --launch-profile https
+dotnet build TransitX.sln
+dotnet run --project src/TransitX --launch-profile https
 ```
 
 If the browser cannot verify the local HTTPS certificate, check it with `dotnet dev-certs https --check --trust`. Use `dotnet dev-certs https --trust` to install trust when needed.
@@ -23,22 +23,22 @@ If the browser cannot verify the local HTTPS certificate, check it with `dotnet 
 
 The development machine is configured for the dedicated `tracksure-au` Supabase project. On another machine, open **Connect** in that project and choose **Session pooler** for an IPv4-only network. Download the PostgreSQL CA from Supabase **Database Settings**. [Supabase PostgreSQL connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-Right-click **TrackSure.AU** in Visual Studio and select **Manage User Secrets**. Add the Npgsql connection string using the project's host, username, database password and local certificate path. The example uses forward slashes so the Windows path fits JSON syntax.
+Right-click **TransitX** in Visual Studio and select **Manage User Secrets**. Add the Npgsql connection string using the project's host, username, database password and local certificate path. The example uses forward slashes so the Windows path fits JSON syntax.
 
 ```json
 {
-  "ConnectionStrings:TrackSure": "Host=POOLER_HOST;Port=5432;Database=postgres;Username=postgres.PROJECT_REF;Password=DATABASE_PASSWORD;SSL Mode=VerifyFull;Root Certificate=C:/path/to/supabase-ca.crt;Maximum Pool Size=10"
+  "ConnectionStrings:TransitX": "Host=POOLER_HOST;Port=5432;Database=postgres;Username=postgres.PROJECT_REF;Password=DATABASE_PASSWORD;SSL Mode=VerifyFull;Root Certificate=C:/path/to/supabase-ca.crt;Maximum Pool Size=10"
 }
 ```
 
-For deployment, supply the equivalent setting through `ConnectionStrings__TrackSure` and make the CA readable at the specified path. Set `Transport__TimeZone` to override the default university time zone, `Asia/Karachi`.
+For deployment, supply the equivalent setting through `ConnectionStrings__TransitX` and make the CA readable at the specified path. Set `Transport__TimeZone` to override the default university time zone, `Asia/Karachi`.
 
 Run the migrations from the solution directory. PostgreSQL creates the application tables in the `tracksure` schema and uses the `btree_gist` extension to enforce non-overlapping assignments. [Database schema](DATABASE_SCHEMA.md)
 
 ```powershell
 dotnet tool restore
-dotnet ef database update --project src/TrackSure.AU -- --environment Development
-dotnet ef migrations list --project src/TrackSure.AU -- --environment Development
+dotnet ef database update --project src/TransitX -- --environment Development
+dotnet ef migrations list --project src/TransitX -- --environment Development
 ```
 
 ## Provision the first administrator
@@ -46,7 +46,7 @@ dotnet ef migrations list --project src/TrackSure.AU -- --environment Developmen
 After applying migrations, run this once from an interactive PowerShell window in the repository directory.
 
 ```powershell
-dotnet run --project src/TrackSure.AU --launch-profile https -- --provision-admin
+dotnet run --project src/TransitX --launch-profile https -- --provision-admin
 ```
 
 Enter your name, email, and a password with at least 12 characters, including uppercase, lowercase, a digit, and a symbol. Password input is hidden. Setup hashes the password with Identity and creates the first administrator and the three roles in one transaction.
@@ -71,17 +71,17 @@ An administrator opens **Signup requests**, verifies the applicant’s email and
 
 ## Verify the release
 
-Run `dotnet test TrackSure.AU.sln` for tests that can run without the development database. Run the full suite against the migrated TrackSure AU development database with the following commands. The integration tests use synthetic records and roll back or clean up their changes.
+Run `dotnet test TransitX.sln` for tests that can run without the development database. Run the full suite against the migrated TransitX development database with the following commands. The integration tests use synthetic records and roll back or clean up their changes.
 
 ```powershell
-$previousDatabaseTestSetting = $env:TRACKSURE_RUN_DATABASE_TESTS
+$previousDatabaseTestSetting = $env:TRANSITX_RUN_DATABASE_TESTS
 try {
-    $env:TRACKSURE_RUN_DATABASE_TESTS = '1'
-    dotnet test TrackSure.AU.sln --configuration Release
+    $env:TRANSITX_RUN_DATABASE_TESTS = '1'
+    dotnet test TransitX.sln --configuration Release
 } finally {
-    $env:TRACKSURE_RUN_DATABASE_TESTS = $previousDatabaseTestSetting
+    $env:TRANSITX_RUN_DATABASE_TESTS = $previousDatabaseTestSetting
 }
-dotnet ef migrations has-pending-model-changes --project src/TrackSure.AU -- --environment Development
+dotnet ef migrations has-pending-model-changes --project src/TransitX -- --environment Development
 ```
 
 [Completion report](COMPLETION_REPORT.md) | [Development milestones](DEVELOPMENT_PLAN.md) | [Changelog](CHANGELOG.md)

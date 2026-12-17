@@ -1,0 +1,210 @@
+@page "/profile"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Identity
+@using TransitX.Models
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject ProfileService Profiles
+@inject SignInManager<ApplicationUser> SignIn
+@inject NavigationManager Navigation
+
+<PageTitle>Profile settings | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Profile settings" Description="Update your picture, contact details and password." />
+    <OperationFeedback Notice="@Notice" Errors="PictureErrors" />
+
+    @if (View is null)
+    {
+        @if (Loaded)
+        {
+            <EmptyState Message="Your profile could not be loaded. Sign out and sign in again." />
+        }
+        else
+        {
+            <LoadingStatus Message="Loading your profile" />
+        }
+    }
+    else
+    {
+        <div class="profile-layout">
+            <section class="portal-panel profile-card" aria-labelledby="profile-name">
+                <img class="profile-picture" src="/account/avatar" alt="Your profile picture" width="128" height="128" />
+                <h2 id="profile-name">@View.FullName</h2>
+                <p class="profile-email">@View.Email</p>
+                <span class="record-status status-info">@View.Role</span>
+                <form class="portal-form profile-upload" method="post" action="/account/avatar" enctype="multipart/form-data">
+                    <AntiforgeryToken />
+                    <label for="profile-picture-file">New picture</label>
+                    <input id="profile-picture-file" name="picture" type="file" accept="image/jpeg,image/png,image/webp" required
+                           aria-describedby="profile-picture-rules" />
+                    <p id="profile-picture-rules" class="signup-field-help">JPEG, PNG or WebP, up to 1 MB.</p>
+                    <button class="btn btn-primary btn-sm" type="submit">Upload picture</button>
+                </form>
+                @if (View.HasPicture)
+                {
+                    <form method="post" action="/account/avatar/remove" class="profile-remove">
+                        <AntiforgeryToken />
+                        <button class="btn btn-outline-secondary btn-sm" type="submit">Remove picture</button>
+                    </form>
+                }
+            </section>
+
+            <div class="profile-stack">
+                <section class="portal-panel" aria-labelledby="details-heading">
+                    <h2 id="details-heading">Contact details</h2>
+                    <OperationFeedback Errors="DetailErrors" />
+                    <EditForm Model="Details" FormName="profile-details" OnValidSubmit="SaveDetailsAsync" class="portal-form">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <div class="editor-grid">
+                            <div>
+                                <label for="profile-full-name">Full name</label>
+                                <InputText id="profile-full-name" autocomplete="name" @bind-Value="Details!.FullName" />
+                            </div>
+                            <div>
+                                <label for="profile-phone">Phone (optional)</label>
+                                <InputText id="profile-phone" type="tel" autocomplete="tel" @bind-Value="Details!.Phone" />
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Save details</button>
+                    </EditForm>
+                    @if (View.Student is not null || View.LicenseNumber is not null)
+                    {
+                        <h3 class="profile-subheading">Transport record</h3>
+                        <dl class="profile-fields">
+                            <div><dt>Email</dt><dd>@View.Email</dd></div>
+                            @if (View.Student is { } student)
+                            {
+                                <div><dt>Registration number</dt><dd>@student.RegistrationNumber</dd></div>
+                                <div><dt>Department</dt><dd>@student.Department</dd></div>
+                                <div><dt>Semester</dt><dd>@student.Semester</dd></div>
+                                <div><dt>Route</dt><dd>@student.Route</dd></div>
+                            }
+                            @if (View.LicenseNumber is { } license)
+                            {
+                                <div><dt>License number</dt><dd>@license</dd></div>
+                            }
+                        </dl>
+                        <p class="signup-field-help">The transport office manages these details. Contact them to change them.</p>
+                    }
+                </section>
+
+                <section class="portal-panel" aria-labelledby="password-heading">
+                    <h2 id="password-heading">Change password</h2>
+                    <OperationFeedback Errors="PasswordErrors" />
+                    <EditForm Model="PasswordForm" FormName="profile-password" OnValidSubmit="ChangePasswordAsync" class="portal-form">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <label for="profile-current-password">Current password</label>
+                        <input id="profile-current-password" name="PasswordForm.Current" type="password" autocomplete="current-password"
+                               required maxlength="128" />
+                        <div class="editor-grid">
+                            <div>
+                                <label for="profile-new-password">New password</label>
+                                <input id="profile-new-password" name="PasswordForm.New" type="password" autocomplete="new-password"
+                                       required minlength="12" maxlength="128" aria-describedby="profile-password-rules" />
+                            </div>
+                            <div>
+                                <label for="profile-confirm-password">Confirm new password</label>
+                                <input id="profile-confirm-password" name="PasswordForm.Confirm" type="password" autocomplete="new-password"
+                                       required maxlength="128" />
+                            </div>
+                        </div>
+                        <p id="profile-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
+                        <button class="btn btn-primary" type="submit">Change password</button>
+                    </EditForm>
+                </section>
+            </div>
+        </div>
+    }
+</main>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+    [SupplyParameterFromForm(FormName = "profile-details")] private ProfileInput? Details { get; set; }
+    [SupplyParameterFromForm(FormName = "profile-password")] private PasswordChangeInput? PasswordForm { get; set; }
+    [SupplyParameterFromQuery(Name = "picture")] private string? PictureResult { get; set; }
+    [SupplyParameterFromQuery(Name = "saved")] private string? Saved { get; set; }
+
+    private ProfileView? View { get; set; }
+    private bool Loaded { get; set; }
+    private IReadOnlyList<string> DetailErrors { get; set; } = [];
+    private IReadOnlyList<string> PasswordErrors { get; set; } = [];
+
+    private string? Notice => (Saved, PictureResult) switch
+    {
+        ("details", _) => "Your contact details were saved.",
+        ("password", _) => "Your password was changed.",
+        (_, "updated") => "Your profile picture was updated.",
+        (_, "removed") => "Your profile picture was removed.",
+        _ => null
+    };
+
+    private IReadOnlyList<string> PictureErrors => PictureResult switch
+    {
+        "too-large" => ["Choose an image of 1 MB or less."],
+        "unsupported" => ["Choose a JPEG, PNG or WebP image."],
+        "missing" => ["Choose an image to upload."],
+        _ => []
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            View = await Profiles.GetAsync((await AuthenticationState).User);
+            Details ??= new() { FullName = View.FullName, Phone = View.Phone };
+        }
+        catch (UnauthorizedAccessException)
+        {
+            View = null;
+        }
+
+        Details ??= new();
+        PasswordForm ??= new();
+        Loaded = true;
+    }
+
+    private async Task SaveDetailsAsync()
+    {
+        var principal = (await AuthenticationState).User;
+        try
+        {
+            DetailErrors = await Profiles.UpdateDetailsAsync(principal, Details!);
+            if (DetailErrors.Count > 0) return;
+            // Reissue the cookie so the header shows the new name straight away.
+            await SignIn.RefreshSignInAsync(await Profiles.RequireUserAsync(principal));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            DetailErrors = ["Your session has expired. Sign in again."];
+            return;
+        }
+
+        Navigation.NavigateTo("/profile?saved=details");
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        try
+        {
+            var (errors, user) = await Profiles.ChangePasswordAsync((await AuthenticationState).User, PasswordForm!);
+            PasswordErrors = errors;
+            if (errors.Count > 0) return;
+            // Changing the password rotates the security stamp, so reissue this session's cookie.
+            await SignIn.RefreshSignInAsync(user);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            PasswordErrors = ["Your session has expired. Sign in again."];
+            return;
+        }
+        finally
+        {
+            PasswordForm = new();
+        }
+
+        Navigation.NavigateTo("/profile?saved=password");
+    }
+}

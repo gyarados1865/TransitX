@@ -1,0 +1,67 @@
+﻿@inherits LayoutComponentBase
+
+<AuthorizeView>
+    <Authorized>
+        <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
+        <div class="portal-shell" data-portal="@(context.User.IsInRole(PortalRoles.Admin) ? "admin" : context.User.IsInRole(PortalRoles.Driver) ? "driver" : "student")">
+            <aside class="portal-sidebar">
+                <a class="portal-brand" href="/dashboard" aria-label="TransitX dashboard">
+                    <BrandLogo />
+                </a>
+                <details class="portal-menu" open>
+                    <summary>Navigation</summary>
+                    <nav aria-label="Portal navigation">
+                        <AuthorizeView Roles="@PortalRoles.Admin" Context="adminState">
+                            <NavLink href="/admin" Match="NavLinkMatch.All">Dashboard</NavLink>
+                            <NavLink href="/admin/students">Students</NavLink>
+                            <NavLink href="/admin/drivers">Drivers</NavLink>
+                            <NavLink href="/admin/buses">Buses</NavLink>
+                            <NavLink href="/admin/routes">Routes</NavLink>
+                            <NavLink href="/admin/schedules">Schedules</NavLink>
+                            <NavLink href="/admin/trips">Trips</NavLink>
+                            <NavLink href="/admin/attendance">Attendance</NavLink>
+                            <NavLink href="/admin/registrations">Signup requests</NavLink>
+                        </AuthorizeView>
+                        <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">
+                            <NavLink href="/driver" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
+                            <NavLink href="/driver/trips"><span class="portal-nav-icon" aria-hidden="true">↗</span> Assigned trips</NavLink>
+                        </AuthorizeView>
+                        <AuthorizeView Roles="@PortalRoles.Student" Context="studentState">
+                            <NavLink href="/student" Match="NavLinkMatch.All"><span class="portal-nav-icon" aria-hidden="true">▦</span> Dashboard</NavLink>
+                            <NavLink href="/student/attendance"><span class="portal-nav-icon" aria-hidden="true">✓</span> Attendance</NavLink>
+                        </AuthorizeView>
+                    </nav>
+                </details>
+            </aside>
+            <div class="portal-main">
+                <header class="portal-topbar">
+                    <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administrator portal" :
+                        context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
+                    <div class="portal-profile">
+                        <ThemeToggle />
+                        <a class="portal-account" href="/profile" title="Profile settings" aria-label="Profile settings">
+                            <img class="portal-avatar" src="/account/avatar" alt="" width="32" height="32" />
+                            <span class="portal-user">@(context.User.FindFirst(PortalClaimsFactory.FullNameClaim)?.Value ?? context.User.Identity?.Name)</span>
+                        </a>
+                        <form action="/logout" method="post">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>
+                        </form>
+                    </div>
+                </header>
+                <div id="main-content" class="portal-content" tabindex="-1">
+                    @Body
+                </div>
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="public-shell">@Body</div>
+    </NotAuthorized>
+</AuthorizeView>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <button class="dismiss" type="button" aria-label="Dismiss error">×</button>
+</div>

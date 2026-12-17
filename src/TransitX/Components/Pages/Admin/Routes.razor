@@ -1,0 +1,128 @@
+@page "/admin/routes"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject RouteManagement RouteService
+@inject IJSRuntime JavaScript
+
+<PageTitle>Routes | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Routes" Description="Manage service routes and the order of their stops.">
+        <Actions><button type="button" class="btn btn-primary" @onclick="NewRoute" disabled="@Busy">Add route</button></Actions>
+    </PageHeader>
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Editor is not null)
+    {
+        <section class="portal-panel editor-panel">
+            <h2>@(Editor.Id == 0 ? "New route" : "Route details")</h2>
+            <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor">
+                <DataAnnotationsValidator /><ValidationSummary />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="route-name">Route name</label><InputText id="route-name" @bind-Value="Editor.Name" /></div>
+                        <div><label for="route-start">Start point</label><InputText id="route-start" @bind-Value="Editor.Start" /></div>
+                        <div><label for="route-end">End point</label><InputText id="route-end" @bind-Value="Editor.End" /></div>
+                    </div>
+                    <label for="route-description">Description</label><InputTextArea id="route-description" @bind-Value="Editor.Description" />
+                    <div class="form-check mt-3"><InputCheckbox class="form-check-input" id="route-active" @bind-Value="Editor.IsActive" />
+                        <label class="form-check-label" for="route-active">Active route</label></div>
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" type="submit">Save route</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="() => Editor = null">Cancel</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+    }
+    @if (SelectedRoute is not null)
+    {
+        <RouteStops @key="SelectedRoute.Id" Route="SelectedRoute" Changed="() => LoadAsync(Page?.Page ?? 1)"
+                    Closed="() => SelectedRoute = null" />
+    }
+    <section class="portal-panel" aria-labelledby="routes-directory">
+        <h2 id="routes-directory">Route register</h2>
+        <form class="filter-bar" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
+            <div><label for="route-search">Route, start or end point</label>
+                <input id="route-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
+        </form>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus Message="Loading routes…" />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No routes match the current filters." />
+        }
+        else if (Page is not null)
+        {
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Route records">
+                <table class="table portal-table">
+                    <thead><tr><th scope="col">Route</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Stops</th>
+                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var route in Page.Items)
+                        {
+                            <tr @key="route.Id">
+                                <th scope="row">@route.Name</th><td>@route.Start</td><td>@route.End</td><td>@route.StopCount</td>
+                                <td><span class="record-status @(route.IsActive ? "status-good" : "status-muted")">@(route.IsActive ? "Active" : "Inactive")</span></td>
+                                <td class="table-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(route)" disabled="@Busy">View and edit</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => SelectRoute(route)" disabled="@Busy">Manage stops</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TablePage<RouteRow>? Page { get; set; }
+    private RouteInput? Editor { get; set; }
+    private RouteRow? SelectedRoute { get; set; }
+    private string? Search { get; set; }
+    private bool WasActive { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+    private Task LoadAsync(int page) => RunAsync(() => ReadPageAsync(page));
+    private async Task ReadPageAsync(int page) => Page = await RouteService.ListAsync(Search, page);
+    private void SelectRoute(RouteRow route) => SelectedRoute = route;
+
+    private void NewRoute()
+    {
+        Notice = null;
+        Errors = [];
+        Editor = new();
+    }
+
+    private void Edit(RouteRow route)
+    {
+        Notice = null;
+        Errors = [];
+        WasActive = route.IsActive;
+        Editor = new()
+        {
+            Id = route.Id, Name = route.Name, Start = route.Start, End = route.End,
+            Description = route.Description, IsActive = route.IsActive
+        };
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        if (Editor!.Id != 0 && WasActive && !Editor.IsActive &&
+            !await JavaScript.InvokeAsync<bool>("confirm", "Deactivate this route for new assignments?")) return;
+        Errors = await RouteService.SaveAsync(Editor);
+        if (Errors.Count > 0) return;
+        SelectedRoute = null;
+        Editor = null;
+        Notice = "Route details saved.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+}

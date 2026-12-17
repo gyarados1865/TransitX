@@ -1,0 +1,171 @@
+@page "/admin/buses"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Models
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject BusManagement BusService
+@inject IJSRuntime JavaScript
+
+<PageTitle>Buses | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Buses" Description="Manage the fleet, service status and trip assignments.">
+        <Actions><button type="button" class="btn btn-primary" @onclick="NewBus" disabled="@Busy">Add bus</button></Actions>
+    </PageHeader>
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Editor is not null)
+    {
+        <section class="portal-panel editor-panel">
+            <h2>@(Editor.Id == 0 ? "New bus" : "Bus details")</h2>
+            <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="bus-registration">Registration number</label><InputText id="bus-registration" @bind-Value="Editor.RegistrationNumber" /></div>
+                        <div><label for="bus-model">Model</label><InputText id="bus-model" @bind-Value="Editor.Model" /></div>
+                        <div><label for="bus-capacity">Capacity</label><InputNumber id="bus-capacity" min="1" @bind-Value="Editor.Capacity" /></div>
+                        <div><label for="bus-status">Status</label>
+                            <InputSelect id="bus-status" @bind-Value="Editor.Status">
+                                @foreach (var status in Enum.GetValues<BusStatus>())
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </InputSelect></div>
+                    </div>
+                    <label for="bus-description">Description</label><InputTextArea id="bus-description" @bind-Value="Editor.Description" />
+                    <div class="editor-actions">
+                        <button type="submit" class="btn btn-primary">Save bus</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => Editor = null">Cancel</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+    }
+    @if (Assignments is not null)
+    {
+        <section class="portal-panel editor-panel" aria-labelledby="bus-assignments-heading">
+            <h2 id="bus-assignments-heading">Recent assignments for @AssignmentRegistration</h2>
+            @if (Assignments.Count == 0)
+            {
+                <EmptyState Message="This bus has no trip assignments." />
+            }
+            else
+            {
+                <div class="table-responsive" role="region" tabindex="0" aria-label="Bus assignments">
+                    <table class="table portal-table">
+                        <thead><tr><th scope="col">Route</th><th scope="col">Driver</th><th scope="col">Departure</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var trip in Assignments)
+                            {
+                                <tr><td>@trip.Route</td><td>@trip.Driver</td><td>@trip.Date.ToString("dd MMM yyyy") at @trip.Time.ToString("HH:mm")</td>
+                                    <td><RecordStatus Status="trip.Status" /></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-3" @onclick="() => Assignments = null">Close assignments</button>
+        </section>
+    }
+    <section class="portal-panel" aria-labelledby="fleet-heading">
+        <h2 id="fleet-heading">Fleet register</h2>
+        <form class="filter-bar" @onsubmit="() => LoadPageAsync(1)" @onsubmit:preventDefault>
+            <div><label for="bus-search">Registration or model</label>
+                <input id="bus-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <div><label for="bus-filter-status">Status</label>
+                <select class="form-select" id="bus-filter-status" @bind="StatusFilter">
+                    <option value="">All statuses</option>
+                    @foreach (var status in Enum.GetValues<BusStatus>())
+                    {
+                        <option value="@status">@status</option>
+                    }
+                </select></div>
+            <button type="submit" class="btn btn-outline-primary" disabled="@Busy">Filter</button>
+        </form>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus Message="Loading fleet…" />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No buses match the current filters." />
+        }
+        else if (Page is not null)
+        {
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Bus records">
+                <table class="table portal-table">
+                    <thead><tr><th scope="col">Registration</th><th scope="col">Model</th><th scope="col">Capacity</th>
+                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var bus in Page.Items)
+                        {
+                            <tr @key="bus.Id">
+                                <th scope="row">@bus.Registration</th><td>@bus.Model</td><td>@bus.Capacity</td><td><RecordStatus Status="bus.Status" /></td>
+                                <td class="table-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
+                                            @onclick="() => EditAsync(bus.Id)">View and edit</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
+                                            @onclick="() => ShowAssignmentsAsync(bus)">Assignments</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadPageAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TablePage<BusRow>? Page { get; set; }
+    private BusInput? Editor { get; set; }
+    private BusStatus OriginalStatus { get; set; }
+    private string? Search { get; set; }
+    private string? StatusFilter { get; set; }
+    private string? AssignmentRegistration { get; set; }
+    private IReadOnlyList<DashboardTrip>? Assignments { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadPageAsync(1);
+    private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
+    private async Task ReadPageAsync(int page) => Page = await BusService.ListAsync(Search,
+        Enum.TryParse<BusStatus>(StatusFilter, out var status) ? status : null, page);
+
+    private void NewBus()
+    {
+        Notice = null;
+        Errors = [];
+        Editor = new();
+    }
+
+    private Task EditAsync(int id) => RunAsync(async () =>
+    {
+        Notice = null;
+        Editor = await BusService.FindAsync(id);
+        if (Editor is null) Errors = ["That bus record could not be found."];
+        else OriginalStatus = Editor.Status;
+    });
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        if (Editor!.Id != 0 && Editor.Status != OriginalStatus && Editor.Status != BusStatus.Active &&
+            !await JavaScript.InvokeAsync<bool>("confirm", "Take this bus out of service?"))
+        {
+            return;
+        }
+        Errors = await BusService.SaveAsync(Editor!);
+        if (Errors.Count > 0) return;
+        Editor = null;
+        Notice = "Bus details saved.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+
+    private Task ShowAssignmentsAsync(BusRow bus) => RunAsync(async () =>
+    {
+        AssignmentRegistration = bus.Registration;
+        Assignments = await BusService.GetAssignmentsAsync(bus.Id);
+    });
+}

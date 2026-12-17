@@ -1,0 +1,58 @@
+@page "/driver"
+@attribute [Authorize(Roles = PortalRoles.Driver)]
+@inherits ManagementPage
+@using TransitX.Services
+@inject RoleDashboardService DashboardService
+
+<PageTitle>Driver dashboard | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Driver dashboard" Description="@Data?.Name" Featured="true">
+        <Actions><a class="btn btn-primary" href="/driver/trips">Assigned trips</a></Actions>
+    </PageHeader>
+    <OperationFeedback Errors="Errors" />
+    @if (Data is null && Busy)
+    {
+        <LoadingStatus Message="Loading your assignments…" />
+    }
+    else if (Data is null && Errors.Count == 0)
+    {
+        <EmptyState Message="Your driver profile is unavailable. Contact the transport office for access." />
+    }
+    else if (Data is not null)
+    {
+        <section class="portal-panel editor-panel">
+            <h2>Driver profile</h2>
+            <dl class="profile-fields"><div><dt>License number</dt><dd>@Data.LicenseNumber</dd></div></dl>
+        </section>
+        <div class="dashboard-grid">
+            @if (Data.Trips.Current is { } ongoing)
+            {
+                <TripSummaryCard Title="Current trip" Trip="ongoing">
+                    <Actions><a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{ongoing.Id}/attendance")">Open boarding list</a></Actions>
+                </TripSummaryCard>
+            }
+            @if (Data.Trips.Upcoming is { } upcoming)
+            {
+                <TripSummaryCard Title="Next trip" Trip="upcoming">
+                    <Actions><a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{upcoming.Id}/attendance")">Preview boarding list</a></Actions>
+                </TripSummaryCard>
+            }
+            @if (Data.Trips.Recent is { } recent)
+            {
+                <TripSummaryCard Title="Last recorded trip" Trip="recent">
+                    <Actions><a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{recent.Id}/attendance")">Review attendance</a></Actions>
+                </TripSummaryCard>
+            }
+        </div>
+        @if (Data.Trips is { Current: null, Upcoming: null })
+        {
+            <EmptyState Message="You have no ongoing or upcoming trips." />
+        }
+    }
+</main>
+
+@code {
+    private DriverDashboardData? Data { get; set; }
+    protected override Task OnInitializedAsync() => RunAsync(async () => Data = await DashboardService.GetDriverAsync());
+}

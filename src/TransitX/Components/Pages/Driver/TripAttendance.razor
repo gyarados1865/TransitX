@@ -1,0 +1,8 @@
+@page "/driver/trips/{TripId:int}/attendance"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Driver)]
+
+<PageTitle>Boarding list | TransitX</PageTitle>
+<TripAttendanceEditor TripId="TripId" />
+
+@code { [Parameter] public int TripId { get; set; } }

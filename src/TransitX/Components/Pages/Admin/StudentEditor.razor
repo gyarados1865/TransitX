@@ -1,0 +1,40 @@
+@using TransitX.Services
+@using TransitX.ViewModels
+
+<section class="portal-panel editor-panel" aria-labelledby="student-editor-heading">
+    <h2 id="student-editor-heading">Student details</h2>
+    <EditForm Model="Model" OnValidSubmit="() => Saved.InvokeAsync()" class="portal-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <fieldset disabled="@Saving">
+            <div class="editor-grid">
+                <div><label for="edit-student-name">Full name</label><InputText id="edit-student-name" @bind-Value="Model.FullName" /></div>
+                <div><label for="edit-student-email">Email</label><InputText id="edit-student-email" type="email" @bind-Value="Model.Email" /></div>
+                <div><label for="edit-student-phone">Phone</label><InputText id="edit-student-phone" type="tel" @bind-Value="Model.Phone" /></div>
+                <div><label for="edit-student-registration">Registration number</label><InputText id="edit-student-registration" @bind-Value="Model.RegistrationNumber" /></div>
+                <div><label for="edit-student-department">Department</label><InputText id="edit-student-department" @bind-Value="Model.Department" /></div>
+                <div><label for="edit-student-semester">Semester</label><InputNumber id="edit-student-semester" min="1" @bind-Value="Model.Semester" /></div>
+                <div><label for="edit-student-route">Route</label>
+                    <InputSelect id="edit-student-route" @bind-Value="Model.RouteId">
+                        @foreach (var route in Routes.Where(route => route.IsActive || route.Id == Model.RouteId))
+                        {
+                            <option value="@route.Id">@route.Name</option>
+                        }
+                    </InputSelect>
+                </div>
+            </div>
+            <div class="editor-actions">
+                <button class="btn btn-primary" type="submit">@(Saving ? "Saving…" : "Save changes")</button>
+                <button class="btn btn-outline-secondary" type="button" @onclick="() => Cancelled.InvokeAsync()">Cancel</button>
+            </div>
+        </fieldset>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public StudentInput Model { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<RouteChoice> Routes { get; set; } = [];
+    [Parameter] public bool Saving { get; set; }
+    [Parameter, EditorRequired] public EventCallback Saved { get; set; }
+    [Parameter, EditorRequired] public EventCallback Cancelled { get; set; }
+}

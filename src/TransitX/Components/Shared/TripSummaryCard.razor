@@ -1,0 +1,21 @@
+@using TransitX.Services
+
+<section class="portal-panel">
+    <div class="section-actions">
+        <h2>@Title</h2>
+        <RecordStatus Status="Trip.Status" />
+    </div>
+    <dl class="profile-fields">
+        <div><dt>Route</dt><dd>@Trip.Route</dd></div>
+        <div><dt>Bus</dt><dd>@Trip.Bus</dd></div>
+        <div><dt>Departure</dt><dd>@Trip.Date.ToString("dd MMM yyyy") at @Trip.Start.ToString("HH:mm")</dd></div>
+        <div><dt>Expected arrival</dt><dd>@Trip.End.ToString("HH:mm") @(Trip.End < Trip.Start ? "(next day)" : null)</dd></div>
+    </dl>
+    @Actions
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public TripRow Trip { get; set; } = null!;
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

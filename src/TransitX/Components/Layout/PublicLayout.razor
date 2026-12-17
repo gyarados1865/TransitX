@@ -1,0 +1,18 @@
+@inherits LayoutComponentBase
+
+<div class="entry-site">
+    <header class="entry-header">
+        <a class="entry-brand" href="/" aria-label="TransitX home">
+            <BrandLogo />
+        </a>
+        <nav aria-label="Public navigation">
+            <a href="/account-access">Account help</a>
+            <ThemeToggle />
+            <AuthorizeView>
+                <Authorized><a class="btn btn-primary" href="/dashboard">My dashboard</a></Authorized>
+                <NotAuthorized><a class="btn btn-primary" href="/#portals">Get started</a></NotAuthorized>
+            </AuthorizeView>
+        </nav>
+    </header>
+    @Body
+</div>

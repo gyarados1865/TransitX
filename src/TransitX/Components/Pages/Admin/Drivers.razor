@@ -1,0 +1,121 @@
+@page "/admin/drivers"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject DriverManagement DriverService
+
+<PageTitle>Drivers | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Drivers" Description="Manage licensed drivers and their portal access. Drivers join through signup and appear here once approved." />
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Editor is not null)
+    {
+        <section class="portal-panel editor-panel">
+            <h2>Driver details</h2>
+            <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor.Id">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="driver-name">Full name</label><InputText id="driver-name" @bind-Value="Editor.FullName" /></div>
+                        <div><label for="driver-email">Email</label><InputText id="driver-email" type="email" @bind-Value="Editor.Email" /></div>
+                        <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" @bind-Value="Editor.Phone" /></div>
+                        <div><label for="driver-license">License number</label><InputText id="driver-license" @bind-Value="Editor.LicenseNumber" /></div>
+                    </div>
+                    <div class="editor-actions">
+                        <button type="submit" class="btn btn-primary">Save changes</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => Editor = null">Cancel</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+    }
+    <section class="portal-panel" aria-labelledby="driver-directory-heading">
+        <h2 id="driver-directory-heading">Driver directory</h2>
+        <form class="filter-bar" @onsubmit="() => LoadPageAsync(1)" @onsubmit:preventDefault>
+            <div><label for="driver-search">Name, email or license</label>
+                <input id="driver-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <div><label for="driver-filter-status">Status</label>
+                <select id="driver-filter-status" class="form-select" @bind="Active">
+                    <option value="">All drivers</option><option value="true">Active</option><option value="false">Inactive</option>
+                </select></div>
+            <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
+        </form>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus Message="Loading drivers…" />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No drivers match the current filters." />
+        }
+        else if (Page is not null)
+        {
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Driver records">
+                <table class="table portal-table">
+                    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">License number</th>
+                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var driver in Page.Items)
+                        {
+                            <tr @key="driver.Id">
+                                <th scope="row">@driver.Name</th><td>@driver.Email</td><td>@driver.LicenseNumber</td>
+                                <td><span class="record-status @(driver.IsActive ? "status-good" : "status-muted")">@(driver.IsActive ? "Active" : "Inactive")</span></td>
+                                <td class="table-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
+                                            @onclick="() => EditAsync(driver.Id)">View and edit</button>
+                                    <ConfirmButton Label="@(driver.IsActive ? "Deactivate" : "Reactivate")" Disabled="Busy"
+                                                   Prompt="@StatusPrompt(driver)" Confirmed="() => ChangeStatusAsync(driver)" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadPageAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TablePage<DriverRow>? Page { get; set; }
+    private DriverInput? Editor { get; set; }
+    private string? Search { get; set; }
+    private string? Active { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadPageAsync(1);
+    private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
+    private async Task ReadPageAsync(int page) =>
+        Page = await DriverService.ListAsync(Search, bool.TryParse(Active, out var active) ? active : null, page);
+
+    private Task EditAsync(int id) => RunAsync(async () =>
+    {
+        Notice = null;
+        Editor = await DriverService.FindAsync(id);
+        if (Editor is null) Errors = ["That driver record could not be found."];
+    });
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        Errors = await DriverService.UpdateAsync(Editor!);
+        if (Errors.Count > 0) return;
+        Editor = null;
+        Notice = "Driver details saved.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+
+    private Task ChangeStatusAsync(DriverRow driver) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await DriverService.SetActiveAsync(driver.Id, !driver.IsActive);
+        if (Errors.Count > 0) return;
+        Notice = driver.IsActive ? "Driver access deactivated." : "Driver access reactivated.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+
+    private static string StatusPrompt(DriverRow driver) =>
+        driver.IsActive ? $"Deactivate access for {driver.Name}?" : $"Reactivate access for {driver.Name}?";
+}

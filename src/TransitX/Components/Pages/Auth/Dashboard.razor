@@ -1,0 +1,17 @@
+@page "/dashboard"
+@attribute [Authorize]
+
+<PageTitle>Dashboard | TransitX</PageTitle>
+
+<main>
+    <h1>Transport dashboard</h1>
+    <AuthorizeView Roles="@PortalRoles.Admin">
+        <a href="/admin">Administrator dashboard</a>
+    </AuthorizeView>
+    <AuthorizeView Roles="@PortalRoles.Driver">
+        <a href="/driver">Driver dashboard</a>
+    </AuthorizeView>
+    <AuthorizeView Roles="@PortalRoles.Student">
+        <a href="/student">Student dashboard</a>
+    </AuthorizeView>
+</main>

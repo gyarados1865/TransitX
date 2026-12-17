@@ -1,4 +1,4 @@
-# TrackSure AU database schema
+# TransitX database schema
 
 The initial EF Core migration creates the Identity and transport tables in the `tracksure` PostgreSQL schema. The application accesses that schema through Npgsql. The migration history table is in the same schema.
 

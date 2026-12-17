@@ -1,0 +1,45 @@
+@page "/admin/attendance"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Services
+@inject TripManagement TripService
+
+<PageTitle>Attendance register | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Attendance register" Description="Open a trip to review its boarding list and manual attendance." />
+    <OperationFeedback Errors="Errors" />
+    <section class="portal-panel">
+        <h2>Trips</h2>
+        <form class="filter-bar" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
+            <div><label for="attendance-search">Route, bus or driver</label>
+                <input id="attendance-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <button type="submit" class="btn btn-outline-primary" disabled="@Busy">Filter</button>
+        </form>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No trips match the current filter." />
+        }
+        else if (Page is not null)
+        {
+            <TripTable Trips="Page.Items">
+                <Actions Context="trip">
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"/admin/trips/{trip.Id}/attendance")">Open boarding list</a>
+                </Actions>
+            </TripTable>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private string? Search { get; set; }
+    private TablePage<TripRow>? Page { get; set; }
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+    private Task LoadAsync(int page) => RunAsync(async () => Page = await TripService.ListForAdminAsync(Search, null, page));
+}

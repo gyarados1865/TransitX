@@ -1,0 +1,159 @@
+@page "/admin/students"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject StudentManagement StudentsService
+@inject ILogger<Students> Logger
+
+<PageTitle>Students | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Students" Description="Manage student contact information, route assignments and access. Students join through signup and appear here once approved." />
+    @if (Message is not null)
+    {
+        <p class="alert alert-success" role="status">@Message</p>
+    }
+    @foreach (var error in Errors)
+    {
+        <p class="alert alert-danger" role="alert">@error</p>
+    }
+    @if (Editor is not null)
+    {
+        <StudentEditor @key="Editor.Id" Model="Editor" Routes="Routes" Saving="Busy" Saved="SaveAsync" Cancelled="CloseEditor" />
+    }
+    <section class="portal-panel" aria-labelledby="student-directory-heading">
+        <h2 id="student-directory-heading">Student directory</h2>
+        <form class="filter-bar" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <div><label for="student-search">Name, email or registration</label>
+                <input id="student-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <div><label for="student-department">Department</label>
+                <input id="student-department" class="form-control" maxlength="100" @bind="Department" /></div>
+            <div><label for="student-route">Route</label>
+                <select id="student-route" class="form-select" @bind="RouteId">
+                    <option value="0">All routes</option>
+                    @foreach (var route in Routes)
+                    {
+                        <option value="@route.Id">@route.Name</option>
+                    }
+                </select></div>
+            <button type="submit" class="btn btn-outline-primary" disabled="@Busy">Filter</button>
+        </form>
+        @if (Busy && Page is null)
+        {
+            <LoadingStatus Message="Loading students…" />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No students match the current filters." />
+        }
+        else if (Page is not null)
+        {
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Student records">
+                <table class="table portal-table">
+                    <thead><tr><th scope="col">Student</th><th scope="col">Registration</th><th scope="col">Department</th>
+                        <th scope="col">Semester</th><th scope="col">Route</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var student in Page.Items)
+                        {
+                            <tr @key="student.Id">
+                                <th scope="row">@student.FullName</th><td>@student.RegistrationNumber</td><td>@student.Department</td>
+                                <td>@student.Semester</td><td>@student.Route</td>
+                                <td><span class="record-status @(student.IsActive ? "status-good" : "status-muted")">@(student.IsActive ? "Active" : "Inactive")</span></td>
+                                <td class="table-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
+                                            @onclick="() => OpenEditorAsync(student.Id)">View and edit</button>
+                                    <ConfirmButton Label="@(student.IsActive ? "Deactivate" : "Reactivate")" Disabled="Busy"
+                                                   Prompt="@GetStatusPrompt(student)" Confirmed="() => ChangeStatusAsync(student)" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadPageAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TablePage<StudentRow>? Page { get; set; }
+    private IReadOnlyList<RouteChoice> Routes { get; set; } = [];
+    private StudentInput? Editor { get; set; }
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private string? Message { get; set; }
+    private string? Search { get; set; }
+    private string? Department { get; set; }
+    private int RouteId { get; set; }
+    private bool Busy { get; set; }
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Routes = await StudentsService.ListRoutesAsync();
+        await ReadPageAsync(1);
+    });
+
+    private Task SearchAsync() => LoadPageAsync(1);
+    private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
+
+    private async Task ReadPageAsync(int page) => Page = await StudentsService.ListAsync(Search, Department, RouteId, page);
+
+    private Task OpenEditorAsync(int id) => RunAsync(async () =>
+    {
+        Message = null;
+        Editor = await StudentsService.FindAsync(id);
+        if (Editor is null) Errors = ["That student record could not be found."];
+    });
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        Errors = await StudentsService.UpdateAsync(Editor!);
+        if (Errors.Count == 0)
+        {
+            CloseEditor();
+            Message = "Student details saved.";
+            await ReadPageAsync(Page?.Page ?? 1);
+        }
+    });
+
+    private Task ChangeStatusAsync(StudentRow student) => RunAsync(async () =>
+    {
+        Message = null;
+        Errors = await StudentsService.SetActiveAsync(student.Id, !student.IsActive);
+        if (Errors.Count == 0)
+        {
+            Message = student.IsActive ? "Student access deactivated." : "Student access reactivated.";
+            await ReadPageAsync(Page?.Page ?? 1);
+        }
+    });
+
+    private void CloseEditor() => Editor = null;
+
+    private static string GetStatusPrompt(StudentRow student) => student.IsActive
+        ? $"Deactivate access for {student.FullName}? Their transport and attendance records will be preserved."
+        : $"Reactivate access for {student.FullName}?";
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (Busy) return;
+        Busy = true;
+        Errors = [];
+        try
+        {
+            await action();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Errors = ["Your session no longer has administrator access."];
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Student management operation failed.");
+            Errors = ["The student operation could not be completed. Try again."];
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+}

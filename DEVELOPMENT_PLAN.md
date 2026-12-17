@@ -1,8 +1,8 @@
-# TrackSure AU development plan
+# TransitX development plan
 
 The completed project, test results, and published milestones are documented in the [completion report](COMPLETION_REPORT.md).
 
-The post-delivery interface update covers separate portal entry points, role-specific sign-in, account access guidance, and consistent desktop and mobile styling.
+The post-delivery interface update covers separate portal entry points, role-specific sign-in, account access guidance, and consistent styling for wide and narrow browser windows.
 
 The signup update adds separate Student and Driver forms, an administrator review queue, and transactional activation and route assignment.
 
@@ -11,7 +11,7 @@ The signup update adds separate Student and Driver forms, an administrator revie
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |
 | 2. Database | Provision a dedicated Supabase development database. Add the Identity user and transport entities, Npgsql, an EF context and migrations. Define indexes and restrictive foreign keys. | Apply migrations and run CRUD smoke tests against Supabase. |
 | 3. Identity | Provide login and logout, initial administrator provisioning and admin-controlled accounts. Apply role and ownership checks through server services. | Test sign-in, sign-out, deactivation and cross-role access denial. |
-| 4. Admin dashboard | Build the responsive navigation shell and shared UI components. Query statistics and recent activity. | Compare summaries against stored records and review desktop and mobile layouts. |
+| 4. Admin dashboard | Build the responsive navigation shell and shared UI components. Query statistics and recent activity. | Compare summaries against stored records and review wide and narrow browser layouts. |
 | 5. Students | Add profile management, unique registration numbers, route assignment, search, filters and pagination. | Verify create, edit, deactivation, validation and admin access. |
 | 6. Drivers and buses | Add licensed driver accounts and the fleet registry. Enforce registration uniqueness and positive capacity. | Verify CRUD, validation, deactivation and assignment restrictions. |
 | 7. Routes and schedules | Manage routes, ordered stops and recurring service windows. | Verify stop order and schedule validation. |

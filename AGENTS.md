@@ -1,4 +1,4 @@
-# TrackSure AU project instructions
+# TransitX project instructions
 
 - Read the complete TrackSure_AU_VP_Project_Scope.docx before implementation. At the start of each session, read PROGRESS.md and DEVELOPMENT_PLAN.md and check Git status and recent commits.
 - Work within the semester repository and its dedicated Supabase development project. The original FYP repository and database are outside this project.

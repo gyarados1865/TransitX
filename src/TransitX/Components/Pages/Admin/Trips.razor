@@ -1,0 +1,186 @@
+@page "/admin/trips"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Models
+@using TransitX.Services
+@using TransitX.ViewModels
+@inject TripManagement TripService
+@inject TransportClock Clock
+
+<PageTitle>Trips | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Trips" Description="Assign a bus and driver, manage upcoming service, and review trip history.">
+        <Actions><button class="btn btn-primary" type="button" @onclick="NewTrip" disabled="@(Busy || !CanAssign)">Create trip</button></Actions>
+    </PageHeader>
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Options is not null && !CanAssign)
+    {
+        <p class="alert alert-info">Create an active route, driver and bus before assigning a trip.</p>
+    }
+    @if (Editor is not null && Options is not null)
+    {
+        <section class="portal-panel editor-panel">
+            <h2>@(Editor.Id == 0 ? "New trip" : "Edit scheduled trip")</h2>
+            <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor">
+                <DataAnnotationsValidator /><ValidationSummary />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="trip-route">Route</label>
+                            <InputSelect id="trip-route" @bind-Value="Editor.RouteId" @bind-Value:after="ResetSchedule">
+                                <option value="0">Select a route</option>
+                                @foreach (var route in Options.Routes)
+                                {
+                                    <option value="@route.Id">@route.Label</option>
+                                }
+                            </InputSelect></div>
+                        <div><label for="trip-schedule">Schedule</label>
+                            <InputSelect id="trip-schedule" @bind-Value="Editor.ScheduleId" @bind-Value:after="ApplySchedule">
+                                <option value="">No recurring schedule</option>
+                                @foreach (var schedule in Options.Schedules.Where(schedule => schedule.RouteId == Editor.RouteId))
+                                {
+                                    <option value="@schedule.Id">@schedule.Start.ToString("HH:mm") (@schedule.Days)</option>
+                                }
+                            </InputSelect></div>
+                        <div><label for="trip-bus">Bus</label>
+                            <InputSelect id="trip-bus" @bind-Value="Editor.BusId">
+                                <option value="0">Select a bus</option>
+                                @foreach (var bus in Options.Buses)
+                                {
+                                    <option value="@bus.Id">@bus.Label</option>
+                                }
+                            </InputSelect></div>
+                        <div><label for="trip-driver">Driver</label>
+                            <InputSelect id="trip-driver" @bind-Value="Editor.DriverId">
+                                <option value="0">Select a driver</option>
+                                @foreach (var driver in Options.Drivers)
+                                {
+                                    <option value="@driver.Id">@driver.Label</option>
+                                }
+                            </InputSelect></div>
+                        <div><label for="trip-date">Trip date</label><InputDate id="trip-date" @bind-Value="Editor.Date" /></div>
+                        <div><label for="trip-start">Departure</label><InputDate id="trip-start" Type="InputDateType.Time" @bind-Value="Editor.Start" /></div>
+                        <div><label for="trip-end">Expected arrival</label><InputDate id="trip-end" Type="InputDateType.Time" @bind-Value="Editor.End" /></div>
+                    </div>
+                    @if (Editor.End < Editor.Start)
+                    {
+                        <p class="text-secondary mt-2">This trip arrives the following day.</p>
+                    }
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" type="submit">Save trip</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="() => Editor = null">Cancel</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+    }
+    <section class="portal-panel" aria-labelledby="trip-register">
+        <h2 id="trip-register">Trip register</h2>
+        <form class="filter-bar" @onsubmit="() => LoadPageAsync(1)" @onsubmit:preventDefault>
+            <div><label for="trip-search">Route, bus or driver</label>
+                <input id="trip-search" type="search" class="form-control" maxlength="120" @bind="Search" /></div>
+            <div><label for="trip-status-filter">Status</label>
+                <select id="trip-status-filter" class="form-select" @bind="StatusFilter">
+                    <option value="">All statuses</option>
+                    @foreach (var status in Enum.GetValues<TripStatus>())
+                    {
+                        <option value="@status">@(status == TripStatus.InProgress ? "In progress" : status.ToString())</option>
+                    }
+                </select></div>
+            <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
+        </form>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus Message="Loading trips…" />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="No trips match the current filters." />
+        }
+        else if (Page is not null)
+        {
+            <TripTable Trips="Page.Items">
+                <Actions Context="trip">
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"/admin/trips/{trip.Id}/attendance")">Attendance</a>
+                    @if (trip.Status == TripStatus.Scheduled)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Edit(trip)" disabled="@Busy">Edit</button>
+                    }
+                    @if (trip.Status is TripStatus.Scheduled or TripStatus.InProgress)
+                    {
+                        <ConfirmButton Label="Cancel trip" Prompt="@($"Cancel the {trip.Route} trip on {trip.Date:dd MMM yyyy}?")"
+                                       Disabled="Busy" Confirmed="() => CancelTripAsync(trip.Id)" />
+                    }
+                </Actions>
+            </TripTable>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadPageAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TripOptions? Options { get; set; }
+    private TablePage<TripRow>? Page { get; set; }
+    private TripInput? Editor { get; set; }
+    private string? Search { get; set; }
+    private string? StatusFilter { get; set; }
+    private bool CanAssign => Options is { Routes.Count: > 0, Drivers.Count: > 0, Buses.Count: > 0 };
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Options = await TripService.GetOptionsAsync();
+        await ReadPageAsync(1);
+    });
+
+    private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
+    private async Task ReadPageAsync(int page) => Page = await TripService.ListForAdminAsync(Search,
+        Enum.TryParse<TripStatus>(StatusFilter, out var status) ? status : null, page);
+
+    private void NewTrip()
+    {
+        Notice = null;
+        Errors = [];
+        Editor = new() { Date = DateOnly.FromDateTime(Clock.Now.DateTime) };
+    }
+
+    private void Edit(TripRow trip)
+    {
+        Notice = null;
+        Errors = [];
+        Editor = new()
+        {
+            Id = trip.Id, BusId = trip.BusId, DriverId = trip.DriverId, RouteId = trip.RouteId,
+            ScheduleId = trip.ScheduleId, Date = trip.Date, Start = trip.Start, End = trip.End
+        };
+    }
+
+    private void ResetSchedule() => Editor!.ScheduleId = null;
+    private void ApplySchedule()
+    {
+        if (Options!.Schedules.FirstOrDefault(schedule => schedule.Id == Editor!.ScheduleId) is { } selected)
+        {
+            Editor!.Start = selected.Start;
+            Editor.End = selected.End;
+        }
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        Errors = await TripService.SaveAsync(Editor!);
+        if (Errors.Count > 0) return;
+        Editor = null;
+        Notice = "Trip saved.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+
+    private Task CancelTripAsync(int id) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await TripService.CancelAsync(id);
+        if (Errors.Count > 0) return;
+        if (Editor?.Id == id) Editor = null;
+        Notice = "Trip cancelled.";
+        await ReadPageAsync(Page?.Page ?? 1);
+    });
+}
