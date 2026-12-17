@@ -30,7 +30,12 @@
 - Added the administrator student directory with search, department and route filters, pagination, profile editing and account deactivation and reactivation.
 - Verified the Release build and all ten tests against Supabase. Student tests covered linked account creation, duplicate rejection, contact validation, route changes, access changes and anonymous denial.
 
+## Milestone 6 complete
+
+- Added driver directory management, driver account links, the fleet register and recent bus assignment review.
+- Verified the Release build and 13 tests against Supabase. Fleet tests covered driver and bus creation, uniqueness, capacity, driver profile changes and protection of scheduled assignments during deactivation.
+
 ## Next milestone
 
-- Implement driver and bus management and review of vehicle assignments.
+- Implement route, ordered stop and recurring schedule management.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

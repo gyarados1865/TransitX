@@ -40,6 +40,8 @@ builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddScoped<StudentManagement>();
+builder.Services.AddScoped<DriverManagement>();
+builder.Services.AddScoped<BusManagement>();
 
 var app = builder.Build();
 

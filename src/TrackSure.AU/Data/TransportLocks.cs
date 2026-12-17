@@ -1,0 +1,13 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace TrackSure.AU.Data;
+
+internal static class TransportLocks
+{
+    // Call inside a transaction before checking or changing assignments.
+    public static Task BusAsync(ApplicationDbContext db, int id) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM tracksure."Buses" WHERE "Id" = {id} FOR UPDATE""");
+
+    public static Task DriverAsync(ApplicationDbContext db, int id) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM tracksure."Drivers" WHERE "Id" = {id} FOR UPDATE""");
+}

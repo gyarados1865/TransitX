@@ -15,6 +15,8 @@
                         <AuthorizeView Roles="@PortalRoles.Admin" Context="adminState">
                             <NavLink href="/admin" Match="NavLinkMatch.All">Dashboard</NavLink>
                             <NavLink href="/admin/students">Students</NavLink>
+                            <NavLink href="/admin/drivers">Drivers</NavLink>
+                            <NavLink href="/admin/buses">Buses</NavLink>
                             <NavLink href="/admin/accounts">Transport accounts</NavLink>
                         </AuthorizeView>
                         <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">

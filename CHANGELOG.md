@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 6
+
+- Added driver profile and access management, bus records and recent vehicle assignments.
+- Prevented taking assigned buses or drivers out of service while scheduled or ongoing trips still use them.
+
 ## Milestone 5
 
 - Added student directory search, route and department filters, profile editing and reversible account deactivation.

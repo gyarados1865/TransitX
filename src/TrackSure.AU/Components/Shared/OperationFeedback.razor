@@ -1,0 +1,13 @@
+@if (Notice is not null)
+{
+    <p class="alert alert-success" role="status">@Notice</p>
+}
+@foreach (var error in Errors)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+
+@code {
+    [Parameter] public string? Notice { get; set; }
+    [Parameter] public IReadOnlyList<string> Errors { get; set; } = [];
+}

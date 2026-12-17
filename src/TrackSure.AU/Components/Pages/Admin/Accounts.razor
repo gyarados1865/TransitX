@@ -83,11 +83,22 @@
 </main>
 
 @code {
+    [SupplyParameterFromQuery(Name = "role")]
+    private string? RequestedRole { get; set; }
+
     private AccountInput Input { get; set; } = new();
     private IReadOnlyList<AccountProvisioning.RouteOption>? Routes { get; set; }
     private IReadOnlyList<string> Errors { get; set; } = [];
     private string? Message { get; set; }
     private bool Saving { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (string.Equals(RequestedRole, PortalRoles.Driver, StringComparison.OrdinalIgnoreCase))
+        {
+            Input.Role = PortalRoles.Driver;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -121,7 +132,7 @@
             if (Errors.Count == 0)
             {
                 Message = "Account created.";
-                Input = new();
+                Input = new() { Role = Input.Role };
             }
         }
         catch (UnauthorizedAccessException)

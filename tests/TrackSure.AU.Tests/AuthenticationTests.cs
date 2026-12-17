@@ -16,6 +16,7 @@ using Xunit;
 
 namespace TrackSure.AU.Tests;
 
+[Collection("Portal workflow tests")]
 public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> application;
@@ -29,6 +30,8 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     [InlineData("/admin")]
     [InlineData("/admin/accounts")]
     [InlineData("/admin/students")]
+    [InlineData("/admin/drivers")]
+    [InlineData("/admin/buses")]
     [InlineData("/driver")]
     [InlineData("/student")]
     public async Task AnonymousVisitorsAreChallenged(string path)
