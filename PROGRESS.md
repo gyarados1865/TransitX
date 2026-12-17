@@ -20,7 +20,12 @@
 - Verified all eight tests against the dedicated Supabase project. The checks cover anonymous challenges, valid and invalid sign-in, inactive accounts, denied cross-role access, sign-out, protected provisioning and PostgreSQL CRUD and integrity.
 - The project has no permanent administrator yet. The documented setup prompts for the administrator's own credentials locally.
 
+## Milestone 4 complete
+
+- Added the responsive role-aware portal layout, local Bootstrap assets, reusable components and database-driven administrator overview.
+- Verified that creating a driver changes the live dashboard count. Reviewed the authenticated dashboard in Edge at 1280 and 390 pixels. At both widths the page fit the viewport and the interactive account form switched between Student and Driver fields.
+
 ## Next milestone
 
-- Build the responsive portal layout and database-driven administrator dashboard.
+- Implement student management, search, route assignment and deactivation.
 - See [the development plan](DEVELOPMENT_PLAN.md) for the remaining milestones.

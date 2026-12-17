@@ -10,12 +10,13 @@
 <PageTitle>Sign in | TrackSure AU</PageTitle>
 
 <main>
+    <a class="public-brand" href="/">TrackSure AU</a>
     <h1>Sign in</h1>
     @if (Error is not null)
     {
-        <p role="alert">@Error</p>
+        <p class="alert alert-danger" role="alert">@Error</p>
     }
-    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync">
+    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="portal-form">
         <DataAnnotationsValidator />
         <ValidationSummary />
         <div>
@@ -26,7 +27,7 @@
             <label for="login-password">Password</label>
             <input id="login-password" name="Input.Password" type="password" autocomplete="current-password" required maxlength="128" />
         </div>
-        <button type="submit">Sign in</button>
+        <button class="btn btn-primary" type="submit">Sign in</button>
     </EditForm>
 </main>
 

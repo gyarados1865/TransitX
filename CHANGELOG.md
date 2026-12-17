@@ -1,5 +1,10 @@
 # Changelog
 
+## Milestone 4
+
+- Added a responsive portal shell with role-aware navigation and reusable dashboard components.
+- Added the administrator dashboard with live transport counts, trip activity and attendance summaries.
+
 ## Milestone 3
 
 - Added Identity sign-in, sign-out and protected Admin, Driver and Student views.

@@ -9,14 +9,14 @@
 <PageTitle>Create account | TrackSure AU</PageTitle>
 
 <main>
-    <h1>Create a transport account</h1>
+    <PageHeader Title="Create a transport account" />
     @if (Message is not null)
     {
-        <p role="status">@Message</p>
+        <p class="alert alert-success" role="status">@Message</p>
     }
     @if (Errors.Count > 0)
     {
-        <ul role="alert">
+        <ul class="alert alert-danger" role="alert">
             @foreach (var error in Errors)
             {
                 <li>@error</li>
@@ -25,11 +25,11 @@
     }
     @if (Routes is null && Errors.Count == 0)
     {
-        <p role="status">Loading routes…</p>
+        <LoadingStatus Message="Loading routes…" />
     }
     else if (Routes is not null)
     {
-        <EditForm Model="Input" OnValidSubmit="SaveAsync">
+        <EditForm Model="Input" OnValidSubmit="SaveAsync" class="portal-form portal-panel">
             <DataAnnotationsValidator />
             <ValidationSummary />
             <fieldset disabled="@Saving">
@@ -74,7 +74,7 @@
                         <p>Add an active route before creating a student account.</p>
                     }
                 }
-                <button type="submit" disabled="@(Input.Role == PortalRoles.Student && Routes.Count == 0)">
+                <button class="btn btn-primary" type="submit" disabled="@(Input.Role == PortalRoles.Student && Routes.Count == 0)">
                     @(Saving ? "Creating account…" : "Create account")
                 </button>
             </fieldset>

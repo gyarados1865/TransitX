@@ -38,6 +38,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, PortalAuthenticationStateProvider>();
 builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
+builder.Services.AddScoped<AdminDashboardService>();
 
 var app = builder.Build();
 

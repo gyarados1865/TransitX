@@ -2,17 +2,51 @@
 
 <AuthorizeView>
     <Authorized>
-        <header>
-            <a href="/">TrackSure AU</a>
-            <form action="/logout" method="post">
-                <AntiforgeryToken />
-                <button type="submit">Sign out</button>
-            </form>
-        </header>
+        <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
+        <div class="portal-shell">
+            <aside class="portal-sidebar">
+                <a class="portal-brand" href="/dashboard">
+                    <span class="brand-mark" aria-hidden="true">TS</span>
+                    <span>TrackSure AU</span>
+                </a>
+                <details class="portal-menu" open>
+                    <summary>Navigation</summary>
+                    <nav aria-label="Portal navigation">
+                        <AuthorizeView Roles="@PortalRoles.Admin" Context="adminState">
+                            <NavLink href="/admin" Match="NavLinkMatch.All">Dashboard</NavLink>
+                            <NavLink href="/admin/accounts">Transport accounts</NavLink>
+                        </AuthorizeView>
+                        <AuthorizeView Roles="@PortalRoles.Driver" Context="driverState">
+                            <NavLink href="/driver" Match="NavLinkMatch.All">Dashboard</NavLink>
+                        </AuthorizeView>
+                        <AuthorizeView Roles="@PortalRoles.Student" Context="studentState">
+                            <NavLink href="/student" Match="NavLinkMatch.All">Dashboard</NavLink>
+                        </AuthorizeView>
+                    </nav>
+                </details>
+            </aside>
+            <div class="portal-main">
+                <header class="portal-topbar">
+                    <span class="portal-label">@(context.User.IsInRole(PortalRoles.Admin) ? "Administration" :
+                        context.User.IsInRole(PortalRoles.Driver) ? "Driver portal" : "Student portal")</span>
+                    <div class="portal-profile">
+                        <span class="portal-user">@context.User.Identity?.Name</span>
+                        <form action="/logout" method="post">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Sign out</button>
+                        </form>
+                    </div>
+                </header>
+                <div id="main-content" class="portal-content" tabindex="-1">
+                    @Body
+                </div>
+            </div>
+        </div>
     </Authorized>
+    <NotAuthorized>
+        <div class="public-shell">@Body</div>
+    </NotAuthorized>
 </AuthorizeView>
-
-@Body
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

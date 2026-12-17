@@ -1,0 +1,15 @@
+<span class="record-status @Tone">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public Enum Status { get; set; } = null!;
+
+    private string Label => Status.ToString() == "InProgress" ? "In progress" : Status.ToString();
+    private string Tone => Status.ToString() switch
+    {
+        "Present" or "Active" or "Completed" => "status-good",
+        "InProgress" or "Scheduled" => "status-info",
+        "Maintenance" => "status-warn",
+        "Absent" or "Cancelled" or "Inactive" => "status-muted",
+        _ => ""
+    };
+}

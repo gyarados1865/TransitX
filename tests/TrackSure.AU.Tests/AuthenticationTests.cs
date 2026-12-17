@@ -120,8 +120,9 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         }
 
         var adminEmail = $"admin-test-{Guid.NewGuid():N}@example.test";
+        var adminPassword = $"Test!{Guid.NewGuid():N}9a";
         var admin = new ApplicationUser { UserName = adminEmail, Email = adminEmail, FullName = "Temporary test administrator" };
-        Assert.True((await users.CreateAsync(admin, $"Test!{Guid.NewGuid():N}9a")).Succeeded);
+        Assert.True((await users.CreateAsync(admin, adminPassword)).Succeeded);
         var driverEmail = $"driver-test-{Guid.NewGuid():N}@example.test";
         var input = new AccountInput
         {
@@ -138,8 +139,20 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             Assert.True((await users.AddToRoleAsync(admin, PortalRoles.Admin)).Succeeded);
             var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
             state.User = await signIn.CreateUserPrincipalAsync(admin);
+            var dashboard = new AdminDashboardService(access,
+                scope.ServiceProvider.GetRequiredService<IDbContextFactory<ApplicationDbContext>>());
+            var before = await dashboard.GetAsync();
             Assert.Empty(await provisioning.CreateAsync(input));
             Assert.NotEmpty(await provisioning.CreateAsync(input));
+            Assert.Equal(before.Drivers + 1, (await dashboard.GetAsync()).Drivers);
+
+            using var client = CreateClient();
+            using var login = await PostLoginAsync(client, adminEmail, adminPassword);
+            Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+            var overview = await client.GetStringAsync("/admin");
+            Assert.Contains("Recent trips", overview);
+            Assert.Contains("Recent attendance", overview);
+            Assert.Contains("lib/bootstrap/bootstrap.min", overview);
 
             var driver = await users.FindByEmailAsync(driverEmail);
             Assert.NotNull(driver);

@@ -1,0 +1,8 @@
+<div class="loading-state" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    <span>@Message</span>
+</div>
+
+@code {
+    [Parameter] public string Message { get; set; } = "Loading…";
+}

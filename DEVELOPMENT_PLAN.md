@@ -1,5 +1,7 @@
 # TrackSure AU development plan
 
+Milestones 1 through 4 are verified. Student management is next.
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |
