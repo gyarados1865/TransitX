@@ -1,0 +1,125 @@
+@page "/admin/registrations"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TrackSure.AU.Services
+@inject RegistrationService RegistrationService
+@inject AccountProvisioning Accounts
+
+<PageTitle>Signup requests | TrackSure AU</PageTitle>
+
+<main>
+    <PageHeader Title="Signup requests" Description="Review student and driver details before granting portal access." Featured="true" />
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+
+    @if (Selected is { } request)
+    {
+        <section class="portal-panel editor-panel" aria-labelledby="review-title">
+            <h2 id="review-title">Review @request.Name</h2>
+            <dl class="profile-fields">
+                <div><dt>Portal</dt><dd>@request.Role</dd></div>
+                <div><dt>Email</dt><dd>@request.Email</dd></div>
+                @if (request.Phone is not null)
+                {
+                    <div><dt>Phone</dt><dd>@request.Phone</dd></div>
+                }
+                <div><dt>@(request.Role == PortalRoles.Student ? "Registration number" : "License number")</dt><dd>@request.Identifier</dd></div>
+                @if (request.Role == PortalRoles.Student)
+                {
+                    <div><dt>Department</dt><dd>@request.Department</dd></div>
+                    <div><dt>Semester</dt><dd>@request.Semester</dd></div>
+                }
+            </dl>
+            <p class="text-secondary">Verify the applicant’s email and @(request.Role == PortalRoles.Student ? "registration number" : "license number") before approving.</p>
+            @if (request.Role == PortalRoles.Student)
+            {
+                <div class="signup-route-picker">
+                    <label for="approval-route" class="form-label">Assigned route</label>
+                    <select id="approval-route" class="form-select" @bind="RouteId" disabled="@Busy">
+                        <option value="0">Choose an active route</option>
+                        @foreach (var route in Routes)
+                        {
+                            <option value="@route.Id">@route.Name</option>
+                        }
+                    </select>
+                    @if (Routes.Count == 0)
+                    {
+                        <p class="entry-help"><a href="/admin/routes">Add an active route</a> to approve this student.</p>
+                    }
+                </div>
+            }
+            <div class="entry-access-actions mt-3">
+                <button type="button" class="btn btn-primary" @onclick="ApproveAsync"
+                        disabled="@(Busy || (request.Role == PortalRoles.Student && RouteId == 0))">Approve account</button>
+                <ConfirmButton Label="Decline request" Prompt="Decline and remove this pending application?" Confirmed="DeclineAsync" Disabled="Busy" />
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Selected = null" disabled="@Busy">Close review</button>
+            </div>
+        </section>
+    }
+
+    <section class="portal-panel" aria-labelledby="pending-signups">
+        <h2 id="pending-signups">Pending applications</h2>
+        @if (Page is null && Busy)
+        {
+            <LoadingStatus />
+        }
+        else if (Page is { Items.Count: 0 })
+        {
+            <EmptyState Message="There are no signup requests waiting for review." />
+        }
+        else if (Page is not null)
+        {
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Pending signup applications">
+                <table class="table portal-table">
+                    <thead><tr><th scope="col">Applicant</th><th scope="col">Portal</th><th scope="col">Submitted (UTC)</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in Page.Items)
+                        {
+                            <tr @key="row.Id">
+                                <th scope="row">@row.Name <span class="d-block text-secondary fw-normal">@row.Email</span></th>
+                                <td><span class="record-status status-info">@row.Role</span></td>
+                                <td class="table-date">@row.SubmittedAt.ToString("dd MMM yyyy")</td>
+                                <td><button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenAsync(row)" disabled="@Busy">Review</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pagination Page="Page.Page" PageCount="Page.PageCount" PageChanged="LoadAsync" />
+        }
+    </section>
+</main>
+
+@code {
+    private TablePage<PendingRegistration>? Page { get; set; }
+    private PendingRegistration? Selected { get; set; }
+    private IReadOnlyList<AccountProvisioning.RouteOption> Routes { get; set; } = [];
+    private int RouteId { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    private Task LoadAsync(int page) => RunAsync(async () => Page = await RegistrationService.ListPendingAsync(page));
+
+    private Task OpenAsync(PendingRegistration request) => RunAsync(async () =>
+    {
+        Notice = null;
+        RouteId = 0;
+        Routes = request.Role == PortalRoles.Student ? await Accounts.GetRoutesAsync() : [];
+        Selected = request;
+    });
+
+    private Task ApproveAsync() => ReviewAsync(id => RegistrationService.ApproveAsync(id, RouteId), "Account approved. The applicant can now sign in.");
+
+    private Task DeclineAsync() => ReviewAsync(RegistrationService.DeclineAsync, "Signup request declined.");
+
+    private Task ReviewAsync(Func<int, Task<IReadOnlyList<string>>> action, string message) => RunAsync(async () =>
+    {
+        if (Selected is null) return;
+        Notice = null;
+        Errors = await action(Selected.Id);
+        if (Errors.Count != 0) return;
+        Notice = message;
+        Selected = null;
+        Page = await RegistrationService.ListPendingAsync(Page?.Page ?? 1);
+    });
+}

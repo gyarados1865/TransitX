@@ -4,6 +4,8 @@ The completed project, test results, and published milestones are documented in 
 
 The post-delivery interface update covers separate portal entry points, role-specific sign-in, account access guidance, and consistent desktop and mobile styling.
 
+The signup update adds separate Student and Driver forms, an administrator review queue, and transactional activation and route assignment.
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |

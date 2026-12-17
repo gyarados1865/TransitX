@@ -64,18 +64,11 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
 
             if (input.Role == PortalRoles.Driver)
             {
-                db.Drivers.Add(new Driver { UserId = user.Id, LicenseNumber = input.LicenseNumber!.Trim().ToUpperInvariant() });
+                AddDriverProfile(db, user.Id, input.LicenseNumber!);
             }
             else
             {
-                db.Students.Add(new Student
-                {
-                    UserId = user.Id,
-                    RegistrationNumber = input.RegistrationNumber!.Trim().ToUpperInvariant(),
-                    Department = input.Department!.Trim(),
-                    Semester = input.Semester,
-                    RouteId = input.RouteId
-                });
+                AddStudentProfile(db, user.Id, input.RegistrationNumber!, input.Department!, input.Semester, input.RouteId);
             }
 
             await db.SaveChangesAsync();
@@ -88,6 +81,19 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
             return ["An account already uses that email, license or registration number."];
         }
     }
+
+    internal static void AddDriverProfile(ApplicationDbContext db, string userId, string licenseNumber) =>
+        db.Drivers.Add(new Driver { UserId = userId, LicenseNumber = licenseNumber.Trim().ToUpperInvariant() });
+
+    internal static void AddStudentProfile(ApplicationDbContext db, string userId, string registrationNumber,
+        string department, int semester, int routeId) => db.Students.Add(new Student
+    {
+        UserId = userId,
+        RegistrationNumber = registrationNumber.Trim().ToUpperInvariant(),
+        Department = department.Trim(),
+        Semester = semester,
+        RouteId = routeId
+    });
 
     public sealed record RouteOption(int Id, string Name);
 }

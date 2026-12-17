@@ -1,5 +1,11 @@
 # Changelog
 
+## Portal signup and approvals
+
+- Added Student and Driver self-signup with password confirmation and approval before sign-in.
+- Added administrator review, student route assignment, and approval or decline of pending applications.
+- Added the `RegistrationRequests` table migration and a per-address limit on signup submissions.
+
 ## Portal redesign
 
 - Added dedicated Student, Driver and Administrator sign-in pages and account access guidance.

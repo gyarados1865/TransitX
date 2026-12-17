@@ -350,6 +350,61 @@ namespace TrackSure.AU.Data.Migrations
                     b.ToTable("Drivers", "tracksure");
                 });
 
+            modelBuilder.Entity("TrackSure.AU.Models.RegistrationRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedByUserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Identifier")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("Semester")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("ApprovedAt", "SubmittedAt");
+
+                    b.ToTable("RegistrationRequests", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_RegistrationRequests_Approval", "(\"ApprovedAt\" IS NULL) = (\"ApprovedByUserId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_RegistrationRequests_Profile", "(\"Role\" = 'Student' AND \"Department\" IS NOT NULL AND \"Semester\" IS NOT NULL AND \"Semester\" > 0 AND length(\"Identifier\") <= 40)\nOR (\"Role\" = 'Driver' AND \"Department\" IS NULL AND \"Semester\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("TrackSure.AU.Models.RouteStop", b =>
                 {
                     b.Property<int>("Id")
@@ -661,6 +716,22 @@ namespace TrackSure.AU.Data.Migrations
                     b.HasOne("TrackSure.AU.Models.ApplicationUser", "User")
                         .WithOne()
                         .HasForeignKey("TrackSure.AU.Models.Driver", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TrackSure.AU.Models.RegistrationRequest", b =>
+                {
+                    b.HasOne("TrackSure.AU.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TrackSure.AU.Models.ApplicationUser", "User")
+                        .WithOne()
+                        .HasForeignKey("TrackSure.AU.Models.RegistrationRequest", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

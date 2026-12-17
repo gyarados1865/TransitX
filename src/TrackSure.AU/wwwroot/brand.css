@@ -189,6 +189,40 @@ a { color: var(--portal-accent); }
 .filter-bar .form-control, .filter-bar .form-select { background-color: #f8f4fc; border-color: #dcd2e8; border-radius: 1.2rem; }
 .attendance-meter { width: 100%; height: .75rem; margin-top: .9rem; accent-color: var(--portal-accent); }
 
+.signup-layout { max-width: 71rem; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.signup-layout .entry-login-panel { padding: clamp(1.25rem, 3.3vw, 2.8rem); }
+.signup-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 1.35rem 0; }
+.signup-choices a {
+    border: 1px solid var(--portal-line);
+    border-radius: .9rem;
+    background: #faf7fc;
+    padding: .6rem .8rem;
+    color: var(--portal-ink);
+    text-align: center;
+    font-weight: 640;
+    text-decoration: none;
+}
+.signup-choices a:hover, .signup-choices a[aria-current="page"] {
+    background: #ece2fa;
+    border-color: #967ec5;
+    color: #4b337f;
+}
+.signup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.signup-field-help { margin: .35rem 0 0; color: var(--portal-muted); font-size: .81rem; }
+.signup-photo {
+    display: flex;
+    align-items: flex-end;
+    min-height: 28rem;
+    padding: clamp(1.3rem, 4vw, 2.6rem);
+    color: #fff;
+    background-image: linear-gradient(0deg, #1f1633 0%, rgb(31 22 51 / 86%) 23%, rgb(31 22 51 / 6%) 66%),
+        url("images/campus-shuttle.jpg");
+}
+.signup-photo h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: -.04em; }
+.signup-photo ol { margin: .75rem 0 0; padding-left: 1.3rem; }
+.signup-photo li + li { margin-top: .45rem; }
+.signup-route-picker { max-width: 26rem; }
+
 @media (max-width: 720px) {
     .entry-header { flex-wrap: wrap; gap: .55rem; }
     .entry-header nav { gap: .65rem; font-size: .9rem; }
@@ -197,6 +231,11 @@ a { color: var(--portal-accent); }
     .entry-hero-copy { min-height: auto; padding: 1.8rem 1.4rem; }
     .entry-hero h1 { max-width: 14ch; }
     .entry-login-photo { display: none; }
+    .signup-photo {
+        min-height: 16rem;
+        background-position: center;
+        background-image: linear-gradient(rgb(31 22 51 / 70%), #1f1633), url("images/campus-shuttle.jpg");
+    }
     .entry-card-grid { grid-template-columns: 1fr; }
     .portal-topbar .portal-avatar { display: none; }
     .portal-profile { max-width: none; }
@@ -214,4 +253,8 @@ a { color: var(--portal-accent); }
     .portal-shell:is([data-portal="driver"], [data-portal="student"]) .portal-menu summary { display: none; }
     .portal-shell:is([data-portal="driver"], [data-portal="student"]) .portal-menu nav { margin-top: 0; }
     .portal-shell:is([data-portal="driver"], [data-portal="student"]) .portal-menu nav a { text-align: center; }
+}
+
+@media (max-width: 430px) {
+    .signup-fields { grid-template-columns: 1fr; gap: 0; }
 }

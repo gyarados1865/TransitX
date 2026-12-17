@@ -18,6 +18,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripStudent> TripStudents => Set<TripStudent>();
     public DbSet<Attendance> Attendance => Set<Attendance>();
+    public DbSet<RegistrationRequest> RegistrationRequests => Set<RegistrationRequest>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {

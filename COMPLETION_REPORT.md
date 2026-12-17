@@ -1,6 +1,6 @@
 # TrackSure AU completion report
 
-TrackSure AU delivers the university transport workflows in the semester scope. Administrators manage routes, stops, schedules, fleet and user accounts. Drivers manage their own trip assignments and mark attendance. Students view their transport information and their own attendance history.
+TrackSure AU delivers the university transport workflows in the semester scope. Administrators manage routes, stops, schedules, fleet and user accounts. Drivers manage their own trip assignments and mark attendance. Students view their transport information and their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
 
 ## Delivery and verification
 
@@ -26,6 +26,15 @@ TrackSure AU delivers the university transport workflows in the semester scope. 
 | 9. Manual attendance | `459db0d` |
 | 10. Driver and student dashboards | `2e33a5e` |
 | 11. Workflow verification and refinements | `9f7f365` |
-| 12. Delivery documentation | Delivery commit on `main` |
+| 12. Delivery documentation | `52dffa5` |
 
 The delivery commit is published on [the private TrackSure AU repository](https://github.com/gyarados1865/TrackSure-AU).
+
+## Post-delivery updates
+
+| Update | Verification | Commit |
+| --- | --- | --- |
+| Portal redesign | Release build, 30 tests, and Edge checks of navigation, sign-in and viewport fit at 1280 and 390 pixels. | `dcbc101` |
+| Student and Driver signup with administrator approval | Release build with zero warnings and errors, all 34 tests against Supabase, the EF model check, and browser checks of both signup forms at 1280 and 375 pixels. | Signup approval commit on `main` |
+
+Signup leaves the account inactive and without a role until an administrator approves it. Approval creates the matching profile in the same transaction. Student approval requires an active route. The scope's rule that administrators control account creation and role assignment still holds.

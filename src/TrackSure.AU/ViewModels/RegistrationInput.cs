@@ -1,0 +1,32 @@
+using System.ComponentModel.DataAnnotations;
+using TrackSure.AU.Authorization;
+
+namespace TrackSure.AU.ViewModels;
+
+public sealed class RegistrationInput : ContactInput
+{
+    [Required, StringLength(128, MinimumLength = 12)]
+    public string Password { get; set; } = "";
+
+    [Required, StringLength(128), Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+    public string ConfirmPassword { get; set; } = "";
+
+    [StringLength(50)]
+    public string? LicenseNumber { get; set; }
+
+    [StringLength(40)]
+    public string? RegistrationNumber { get; set; }
+
+    [StringLength(100)]
+    public string? Department { get; set; }
+
+    public int? Semester { get; set; }
+
+    public bool HasProfileFor(string role) => role switch
+    {
+        PortalRoles.Student => !string.IsNullOrWhiteSpace(RegistrationNumber) &&
+                               !string.IsNullOrWhiteSpace(Department) && Semester is > 0,
+        PortalRoles.Driver => !string.IsNullOrWhiteSpace(LicenseNumber),
+        _ => false
+    };
+}

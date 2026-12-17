@@ -76,3 +76,12 @@
 - The [campus shuttle photograph](src/TrackSure.AU/wwwroot/images/campus-shuttle.jpg) was created with built-in ImageGen.
 
 > Photorealistic editorial photograph for a university transport portal, landscape 3:2. A modern clean white campus shuttle bus with a subtle deep teal lower stripe, seen three-quarter front, parked along the curb in front of a contemporary South Asian university building and landscaped trees. Calm warm morning sunlight, natural color, architectural magazine quality, realistic details. Bus centered slightly right, keep subject visible in a near-square crop. No text, lettering, logos, readable plates, graphics or watermark.
+
+## Portal signup and approvals
+
+- Added public Student and Driver signup at `/signup/student` and `/signup/driver`. Students provide a registration number, department and semester. Drivers provide a license number. Applicants choose and confirm their own password.
+- Signup creates an inactive Identity account and a pending request in one transaction. The account has no role or profile until approval. A duplicate email receives the same response as a new application. Signup submissions are rate limited per client address.
+- Added the administrator **Signup requests** queue at `/admin/registrations`. Approval assigns the role, creates the Driver or Student profile, activates the account and records the reviewer in one transaction. Student approval requires an active route. Declining removes the pending account so the applicant can apply again. A row lock lets only one of two concurrent reviews succeed.
+- Applied `20261217212447_AddRegistrationRequests` to the development database. EF Core reports no pending model changes.
+- Verified the Release build with zero warnings and errors and all 34 tests against Supabase. The new tests cover role-specific signup fields, refused sign-in while pending, concurrent double approval, route-required Student approval, decline and reapplication, Driver approval, role redirects and administrator-only queue access.
+- Checked both signup forms in the browser at 1280 and 375 pixels. Each showed only its own profile fields, neither overflowed horizontally, and Identity password-policy errors appeared on the form without echoing the password.

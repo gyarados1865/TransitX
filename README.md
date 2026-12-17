@@ -53,7 +53,9 @@ Enter your name, email, and a password with at least 12 characters, including up
 
 ## Demonstrate the application
 
-The landing page links to separate sign-ins for [Students](https://localhost:7018/login/student), [Drivers](https://localhost:7018/login/driver), and [Administrators](https://localhost:7018/login/admin). A successful role-specific sign-in opens that role's dashboard directly. The [account-access page](https://localhost:7018/account-access) explains how students and drivers obtain credentials from their transport administrator.
+The landing page links to separate sign-ins for [Students](https://localhost:7018/login/student), [Drivers](https://localhost:7018/login/driver), and [Administrators](https://localhost:7018/login/admin). A successful role-specific sign-in opens that role's dashboard directly. New users can choose [Student signup](https://localhost:7018/signup/student) or [Driver signup](https://localhost:7018/signup/driver) and choose their own password.
+
+An administrator opens **Signup requests**, verifies the applicant’s email and registration or license number, and approves or declines the request. Approval activates the account and creates its portal profile. Student approval requires an active route. Declining removes the pending account so the applicant can apply again.
 
 | Role | Workflows |
 | --- | --- |
@@ -62,7 +64,7 @@ The landing page links to separate sign-ins for [Students](https://localhost:701
 | Student | View the route, bus, stops, service schedule, trip status, and personal attendance history and rate. |
 
 1. Sign in as the administrator. Create an active route, add ordered stops, and create a schedule on the intended trip day.
-2. Register an active bus. Provision a driver and students through **Transport accounts**, assigning the students to the route.
+2. Register an active bus. Have the driver and students submit their signup forms. Open **Signup requests** as the administrator, assign each student to the route, and approve the requests. **Transport accounts** also supports direct administrator provisioning.
 3. Create a trip with that route, bus, and driver. If you attach a recurring schedule, choose a day it operates.
 4. Sign in as the driver, select the trip from **Assigned trips**, and start it. Open its boarding list, mark every student, save attendance, then complete the trip.
 5. Sign in as a student. Check the route and schedule on the dashboard and the recorded result in **My attendance**. Use the administrator's **Attendance** register to demonstrate a correction.

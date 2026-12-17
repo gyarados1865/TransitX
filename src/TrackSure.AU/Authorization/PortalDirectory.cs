@@ -3,6 +3,7 @@ namespace TrackSure.AU.Authorization;
 public sealed record PortalEntry(string Slug, string Role, string Name, string Symbol, string Description)
 {
     public string SignInPath => $"/login/{Slug}";
+    public string? SignupPath => Role is PortalRoles.Student or PortalRoles.Driver ? $"/signup/{Slug}" : null;
     public string DashboardPath => $"/{Slug}";
 }
 

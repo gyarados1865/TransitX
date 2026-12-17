@@ -14,9 +14,12 @@ The initial EF Core migration creates the Identity and transport tables in the `
 | Trip | References a bus, driver, route and optional schedule. PostgreSQL excludes overlapping scheduled or ongoing assignments for the same bus or driver. It also permits only one ongoing trip per bus or driver. |
 | TripStudent | Captures eligible students when a driver starts a trip. The pair of trip and student identifies one roster entry. |
 | Attendance | Links a boarding-list entry and marking user. A driver link is recorded for driver entries. A trip and student can have only one mark. |
+| RegistrationRequest | One request per applicant Identity account. It records the requested portal, profile details, submission time, and approval time and reviewer when approved. |
 
 Historical trip and attendance references require restrictive deletes. Accounts and transport records with history can be deactivated.
 
 Trip times use local service dates. An arrival earlier than its departure time falls on the following date. Assignment intervals include the departure instant and exclude the arrival instant so consecutive trips can share a boundary.
 
 The boarding-list migration preserves entries for all previously marked students. For trips already in progress when the migration runs, it also includes students actively assigned to the route at migration time.
+
+Signup creates an inactive Identity account and a pending request in one transaction. Approval writes the correct profile and role, activates the account and records the reviewer in a single transaction. Declining removes the pending request and its inactive account.
