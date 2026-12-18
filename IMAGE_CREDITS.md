@@ -4,7 +4,7 @@ The photographs in `src/TransitX/wwwroot/images` come from [Unsplash](https://un
 
 | File | Used for | Source |
 | --- | --- | --- |
-| `hero-bus.webp` | Landing page hero | [Yellow and white bus on road](https://unsplash.com/photos/yellow-and-white-bus-on-road-during-daytime-8LYjXVwBi3s) |
+| `hero-bus.webp` | Landing page hero, general sign-in page | [Row of yellow school buses](https://unsplash.com/photos/yellow-and-black-vehicles-XAvcOhwr-4w) by Harrison Kugler |
 | `coaster-bus.webp` | About collage, driver signup | [White Toyota bus](https://unsplash.com/photos/white-toyota-bus-T-WRLSsiZYE) |
 | `students-walking.webp` | About collage, student signup | [Students walking side by side](https://unsplash.com/photos/three-men-and-laughing-two-women-walking-side-by-side-jCEpN62oWL4) |
 | `driver-at-wheel.webp` | About collage, driver portal | [Driver at the wheel](https://unsplash.com/photos/man-in-brown-and-white-plaid-button-up-shirt-sitting-on-black-office-rolling-chair-ATudihKlWb8) |
