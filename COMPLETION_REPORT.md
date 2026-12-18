@@ -44,6 +44,8 @@ The delivery commit is published on [the private TransitX repository](https://gi
 | Notifications with a bell, inbox and preferences | Release build, 67 tests, the EF model check, and browser checks of the bell, inbox and settings. | `c23a6b7` |
 | Route maps with calculated stop times and nearest-stop assignment | Release build, 81 tests, the EF model check, and browser checks of the driver editor, the student home pin and the dashboard map at 1280 and 375 pixels in both themes. | `711dc9a` |
 | Portal tabs, student trips and driver riders | Release build, 85 tests, and browser checks of the tabs, trips and riders pages at 1280 and 375 pixels. | `752bd4c` |
+| Render deployment at [transitx-xhcr.onrender.com](https://transitx-xhcr.onrender.com) | Release build, 104 tests, a local Production run with database-stored keys that kept a sign-in across a restart, and checks of the live site: health check, HTTPS redirect, HSTS, pages, assets, the login form and a database round trip. | `c4e5c72` |
+| Illustrated avatars | Release build, 102 tests, the EF model check, and browser checks of the avatar picker at 1280 and 375 pixels. | `0544033` |
 | Announcements and attendance CSV export | Release build, 101 tests, the EF model check, an HTTP test of the administrator pages and CSV download, and browser checks of the student and driver views. | `c303dde` |
 
 Route timing comes from OpenStreetMap road data through OSRM, with a distance estimate as a fallback. The public OSRM servers accept only TLS 1.3, which Windows 10 cannot negotiate, so on Windows 10 the editor's browser fetches the route and the server checks it before saving. Home pins are visible only to their student. [Third-party notices](THIRD_PARTY_NOTICES.md)
