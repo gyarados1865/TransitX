@@ -1,5 +1,12 @@
 # Changelog
 
+## Driver schedules and trips with office approval
+
+- Drivers request their own schedules on a new Schedules page: a morning run from home to Air University or an evening run back home, a departure time and operating days. The arrival is worked out from the route plan. A request that was not approved can be changed and sent again, or withdrawn.
+- Drivers request trips from their approved schedules for one day or a range of up to 31 days. Each trip uses the driver's assigned bus, and days that clash with another trip are skipped and listed. Drivers withdraw requests, cancel approved trips before they start, and only approved trips can start.
+- The admin Schedules and Trips pages are now review lists, with waiting requests first and filters for approval. The office approves, disapproves with an optional reason, or deletes a request, and no longer creates, edits or cancels schedules and trips.
+- Students and dashboards see only approved trips. Riders are told when a schedule or trip is approved and when an approved trip will not run.
+
 ## Driver routes with office approval
 
 - Drivers now plan their own route. They name it, set their home on the map and add the stops between home and Air University. TransitX plans the road route from home through the stops to campus and works out every pickup time both ways.

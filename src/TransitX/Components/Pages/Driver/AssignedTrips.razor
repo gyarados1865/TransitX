@@ -4,36 +4,103 @@
 @inherits ManagementPage
 @using TransitX.Models
 @using TransitX.Services
+@using TransitX.ViewModels
 @inject TripManagement TripService
 
-<PageTitle>Assigned trips | TransitX</PageTitle>
+<PageTitle>Trips | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Assigned trips" Description="View your assignments and update each trip when it starts or finishes." />
+    <PageHeader Title="Trips" Description="Request trips from your approved schedules, then start and finish each approved trip." />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
-    <section class="portal-panel">
-        <h2>Trip assignments</h2>
+    @if (Options is { } options)
+    {
+        <section class="portal-panel editor-panel" aria-labelledby="trip-request-heading">
+            <div class="section-actions">
+                <h2 id="trip-request-heading">Request trips</h2>
+                <span class="route-source"><Icon Name="bus" Size="18" /> @(options.Bus is null ? "No bus assigned yet" : $"Your bus: {options.Bus}{(options.BusActive ? "" : " (out of service)")}")</span>
+            </div>
+            @if (!options.CanRequest)
+            {
+                <p class="text-secondary mb-0">
+                    @if (!options.HasRoute)
+                    {
+                        <text>Create your route on <a href="/driver/route">My route</a> first.</text>
+                    }
+                    else if (!options.RouteApproved)
+                    {
+                        <text>You can request trips once the transport office approves your route.</text>
+                    }
+                    else if (options.Bus is null || !options.BusActive)
+                    {
+                        <text>You need a bus in service to request trips. The transport office assigns one.</text>
+                    }
+                    else
+                    {
+                        <text>Request a schedule on the <a href="/driver/schedules">Schedules</a> page; once it is approved you can add its trips here.</text>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="panel-intro">Pick a schedule and a date, or a range of up to @TripManagement.MaxDaysPerRequest days to add a trip on each day the schedule runs.</p>
+                <EditForm Model="Request" OnValidSubmit="RequestAsync" class="portal-form" @key="Request">
+                    <DataAnnotationsValidator /><ValidationSummary />
+                    <fieldset disabled="@Busy">
+                        <div class="editor-grid">
+                            <div><label for="trip-schedule">Schedule</label>
+                                <InputSelect id="trip-schedule" @bind-Value="Request.ScheduleId">
+                                    <option value="0">Choose a schedule</option>
+                                    @foreach (var schedule in options.Schedules)
+                                    {
+                                        <option value="@schedule.Id">@schedule.Label</option>
+                                    }
+                                </InputSelect></div>
+                            <div><label for="trip-from">First date</label>
+                                <InputDate id="trip-from" min="@options.Today.ToString("yyyy-MM-dd")" @bind-Value="Request.From" /></div>
+                            <div><label for="trip-to">Last date (optional)</label>
+                                <InputDate id="trip-to" min="@options.Today.ToString("yyyy-MM-dd")" @bind-Value="Request.To" /></div>
+                        </div>
+                        <div class="editor-actions">
+                            <button class="btn btn-primary" type="submit"><Icon Name="check" Size="18" /> Send for approval</button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            }
+        </section>
+    }
+    <section class="portal-panel" aria-labelledby="trip-list-heading">
+        <h2 id="trip-list-heading">Your trips</h2>
         @if (Page is null && Busy)
         {
-            <LoadingStatus Message="Loading assigned trips…" />
+            <LoadingStatus Message="Loading your trips…" />
         }
         else if (Page is { Items.Count: 0 })
         {
-            <EmptyState Message="You have no assigned trips." />
+            <EmptyState Message="You have no trips yet." />
         }
         else if (Page is not null)
         {
             <TripTable Trips="Page.Items" ShowDriver="false">
                 <Actions Context="trip">
-                    <a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{trip.Id}/attendance")">Boarding list</a>
-                    @if (trip.Status == TripStatus.Scheduled)
+                    @if (trip.Approval == ApprovalStatus.Approved)
                     {
-                        <button class="btn btn-sm btn-primary" type="button" disabled="@Busy" @onclick="() => ChangeAsync(trip.Id, true)">Start</button>
+                        <a class="btn btn-sm btn-outline-secondary" href="@($"/driver/trips/{trip.Id}/attendance")">Boarding list</a>
+                        @if (trip.Status == TripStatus.Scheduled)
+                        {
+                            <button class="btn btn-sm btn-primary" type="button" disabled="@Busy" @onclick="() => ChangeAsync(trip.Id, true)">Start</button>
+                            <ConfirmButton Label="Cancel" Prompt="@($"Cancel the {trip.Route} trip on {trip.Date:dd MMM}? Its riders are told.")" Disabled="Busy"
+                                           Confirmed="() => CancelAsync(trip.Id)" />
+                        }
+                        else if (trip.Status == TripStatus.InProgress)
+                        {
+                            <ConfirmButton Label="Complete trip" Prompt="@($"Complete the {trip.Route} trip?")" Disabled="Busy"
+                                           Confirmed="() => ChangeAsync(trip.Id, false)" />
+                        }
                     }
-                    else if (trip.Status == TripStatus.InProgress)
+                    else
                     {
-                        <ConfirmButton Label="Complete trip" Prompt="@($"Complete the {trip.Route} trip?")" Disabled="Busy"
-                                       Confirmed="() => ChangeAsync(trip.Id, false)" />
+                        <ConfirmButton Label="Withdraw" Prompt="@($"Withdraw the trip request for {trip.Date:dd MMM}?")" Disabled="Busy"
+                                       Confirmed="() => WithdrawAsync(trip.Id)" />
                     }
                 </Actions>
             </TripTable>
@@ -44,16 +111,44 @@
 
 @code {
     private TablePage<TripRow>? Page { get; set; }
-    protected override Task OnInitializedAsync() => LoadAsync(1);
+    private DriverTripOptions? Options { get; set; }
+    private TripRequest Request { get; set; } = new();
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Options = await TripService.GetDriverOptionsAsync();
+        Request = new() { From = Options.Today };
+        await ReadAsync(1);
+    });
+
     private Task LoadAsync(int page) => RunAsync(() => ReadAsync(page));
     private async Task ReadAsync(int page) => Page = await TripService.ListForDriverAsync(null, page);
 
-    private Task ChangeAsync(int id, bool start) => RunAsync(async () =>
+    private Task RequestAsync() => RunAsync(async () =>
     {
         Notice = null;
-        Errors = start ? await TripService.StartAsync(id) : await TripService.CompleteAsync(id);
+        var result = await TripService.RequestAsync(Request);
+        Errors = result.Errors;
         if (Errors.Count > 0) return;
-        Notice = start ? "Trip started." : "Trip completed.";
+        var skipped = result.Skipped.Count == 0 ? ""
+            : $" Skipped {string.Join(", ", result.Skipped.Select(day => day.ToString("d MMM")))}, which clash with another trip.";
+        Notice = $"{result.Created} {(result.Created == 1 ? "trip" : "trips")} sent for approval.{skipped}";
+        Request = new() { From = Options!.Today };
+        await ReadAsync(1);
+    });
+
+    private Task ChangeAsync(int id, bool start) => Act(start ? () => TripService.StartAsync(id) : () => TripService.CompleteAsync(id),
+        start ? "Trip started." : "Trip completed.");
+
+    private Task CancelAsync(int id) => Act(() => TripService.CancelAsync(id), "Trip cancelled. Its riders were told.");
+    private Task WithdrawAsync(int id) => Act(() => TripService.WithdrawAsync(id), "Trip request withdrawn.");
+
+    private Task Act(Func<Task<IReadOnlyList<string>>> action, string notice) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await action();
+        if (Errors.Count > 0) return;
+        Notice = notice;
         await ReadAsync(Page?.Page ?? 1);
     });
 }

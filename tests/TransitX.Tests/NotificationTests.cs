@@ -84,20 +84,31 @@ public sealed class NotificationTests(WebApplicationFactory<Program> application
             Assert.Equal(NotificationMute.Trip, await notifications.GetMutedAsync(quietPrincipal));
 
             var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(12));
-            var admin = new TripManagement(session.Access, session.Contexts);
-            Assert.Empty(await admin.SaveAsync(new TripInput
+            var clock = application.Services.GetRequiredService<TransportClock>();
+            var admin = new TripManagement(session.Access, session.Contexts, clock);
+            await using (var requests = await session.Contexts.CreateDbContextAsync())
             {
-                BusId = bus.Id, DriverId = driver.Id, RouteId = route.Id, Date = date, Start = new(7, 30), End = new(8, 15)
-            }));
-            var tripId = await db.Trips.Where(trip => trip.RouteId == route.Id).Select(trip => trip.Id).SingleAsync();
+                requests.Trips.Add(new Trip
+                {
+                    BusId = bus.Id, DriverId = driver.Id, RouteId = route.Id, TripDate = date, StartTime = new(7, 30), EndTime = new(8, 15),
+                    Approval = ApprovalStatus.Pending, SubmittedAt = DateTimeOffset.UtcNow
+                });
+                await requests.SaveChangesAsync();
+            }
 
-            Assert.Equal("New trip assigned", (await LatestAsync(driverPrincipal)).Title);
-            Assert.Contains($"Notice route {token}", (await LatestAsync(driverPrincipal)).Body);
+            var tripId = await db.Trips.Where(trip => trip.RouteId == route.Id).Select(trip => trip.Id).SingleAsync();
+            Assert.Equal(0, (await notifications.GetSummaryAsync(riderPrincipal)).Unread);
+            Assert.Empty(await admin.ApproveAsync(tripId));
+
+            Assert.Equal("Trip approved", (await LatestAsync(driverPrincipal)).Title);
+            Assert.Contains("07:30", (await LatestAsync(driverPrincipal)).Body);
             Assert.Equal("New trip on your route", (await LatestAsync(riderPrincipal)).Title);
+            Assert.Contains($"Notice route {token}", (await LatestAsync(riderPrincipal)).Body);
             Assert.Equal(0, (await notifications.GetSummaryAsync(quietPrincipal)).Unread);
 
             var driverAccess = await session.AccessForAsync(driver.User);
-            Assert.Empty(await new TripManagement(driverAccess, session.Contexts).StartAsync(tripId));
+            var driverTrips = new TripManagement(driverAccess, session.Contexts, clock);
+            Assert.Empty(await driverTrips.StartAsync(tripId));
             Assert.Equal("Your bus is on the way", (await LatestAsync(riderPrincipal)).Title);
             Assert.Equal(0, (await notifications.GetSummaryAsync(quietPrincipal)).Unread);
 
@@ -124,8 +135,8 @@ public sealed class NotificationTests(WebApplicationFactory<Program> application
             Assert.Equal(3, await notifications.ClearReadAsync(riderPrincipal));
             Assert.Empty((await notifications.GetSummaryAsync(riderPrincipal)).Latest);
 
-            Assert.Empty(await admin.CancelAsync(tripId));
-            Assert.Equal("Trip cancelled", (await LatestAsync(driverPrincipal)).Title);
+            Assert.Empty(await driverTrips.CompleteAsync(tripId));
+            Assert.Equal("Trip completed", (await LatestAsync(riderPrincipal)).Title);
 
             await using var direct = await session.Contexts.CreateDbContextAsync();
             foreach (var link in new[] { "//evil.example", "/\\evil.example", "https://evil.example" })

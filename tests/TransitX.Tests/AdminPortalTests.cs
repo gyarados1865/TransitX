@@ -103,4 +103,42 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
             await db.Routes.Where(record => record.Id == route.Id).ExecuteDeleteAsync();
         }
     }
+
+    [DatabaseFact]
+    public async Task TheOfficeReviewsSchedulesAndTripsWithoutCreatingThem()
+    {
+        await using var admin = await SignedInAdmin.CreateAsync(application);
+        await using var scope = application.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var token = Guid.NewGuid().ToString("N");
+        var route = new TransportRoute { RouteName = $"Schedule review route {token}", StartPoint = "Bahria Town", EndPoint = "Air University" };
+        db.Routes.Add(route);
+        await db.SaveChangesAsync();
+        db.Schedules.Add(new Schedule
+        {
+            RouteId = route.Id, DepartureTime = new(7, 10), ExpectedArrivalTime = new(7, 55), OperatingDays = OperatingDays.Monday,
+            IsActive = false, Approval = ApprovalStatus.Pending, SubmittedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        try
+        {
+            var schedules = await admin.Client.GetStringAsync("/admin/schedules");
+            Assert.Contains("Schedule requests", schedules);
+            Assert.Contains(route.RouteName, schedules);
+            Assert.Contains("Waiting for approval", schedules);
+            Assert.Contains(">Approve</button>", schedules);
+            Assert.DoesNotContain("Add schedule", schedules);
+            Assert.DoesNotContain("Save schedule", schedules);
+
+            var trips = await admin.Client.GetStringAsync("/admin/trips");
+            Assert.Contains("Trip requests and history", trips);
+            Assert.DoesNotContain("Create trip", trips);
+            Assert.DoesNotContain("Save trip", trips);
+        }
+        finally
+        {
+            await db.Schedules.Where(record => record.RouteId == route.Id).ExecuteDeleteAsync();
+            await db.Routes.Where(record => record.Id == route.Id).ExecuteDeleteAsync();
+        }
+    }
 }

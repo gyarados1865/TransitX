@@ -70,10 +70,10 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
             bus = await db.Buses.FindAsync(input.Id);
             if (bus is null) return ["The bus record could not be found."];
             if (bus.Status != input.Status && input.Status != BusStatus.Active &&
-                await db.Trips.AnyAsync(trip => trip.BusId == bus.Id &&
+                await db.Trips.AnyAsync(trip => trip.BusId == bus.Id && trip.Approval != ApprovalStatus.Rejected &&
                     (trip.Status == TripStatus.Scheduled || trip.Status == TripStatus.InProgress)))
             {
-                return ["Reassign scheduled trips and finish ongoing trips before taking this bus out of service."];
+                return ["Disapprove or delete this bus's upcoming trips and let ongoing trips finish before taking it out of service."];
             }
         }
 

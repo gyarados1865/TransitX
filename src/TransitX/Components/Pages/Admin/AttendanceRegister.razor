@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = PortalRoles.Admin)]
 @inherits ManagementPage
+@using TransitX.Models
 @using TransitX.Services
 @inject TripManagement TripService
 @inject TransportClock Clock
@@ -56,5 +57,5 @@
     private string DefaultFrom => DateOnly.FromDateTime(Clock.Now.DateTime).AddDays(-29).ToString("yyyy-MM-dd");
     private TablePage<TripRow>? Page { get; set; }
     protected override Task OnInitializedAsync() => LoadAsync(1);
-    private Task LoadAsync(int page) => RunAsync(async () => Page = await TripService.ListForAdminAsync(Search, null, page));
+    private Task LoadAsync(int page) => RunAsync(async () => Page = await TripService.ListForAdminAsync(Search, null, ApprovalStatus.Approved, page));
 }

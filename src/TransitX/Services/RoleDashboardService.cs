@@ -15,7 +15,7 @@ public sealed class RoleDashboardService(
         var driver = await db.Drivers.AsNoTracking().Where(driver => driver.UserId == user && driver.IsActive)
             .Select(driver => new { driver.Id, driver.User.FullName, driver.LicenseNumber }).SingleOrDefaultAsync();
         if (driver is null) return null;
-        var trips = await GetTripsAsync(db.Trips.AsNoTracking().Where(trip => trip.DriverId == driver.Id));
+        var trips = await GetTripsAsync(db.Trips.AsNoTracking().Where(trip => trip.DriverId == driver.Id && trip.Approval == ApprovalStatus.Approved));
         return new(driver.FullName, driver.LicenseNumber, trips);
     }
 
@@ -36,7 +36,7 @@ public sealed class RoleDashboardService(
             .OrderBy(schedule => schedule.DepartureTime)
             .Select(schedule => new StudentSchedule(schedule.DepartureTime, schedule.ExpectedArrivalTime, schedule.OperatingDays))
             .ToListAsync();
-        var trips = await GetTripsAsync(db.Trips.AsNoTracking().Where(trip => trip.RouteId == profile.RouteId));
+        var trips = await GetTripsAsync(db.Trips.AsNoTracking().Where(trip => trip.RouteId == profile.RouteId && trip.Approval == ApprovalStatus.Approved));
         var history = await attendance.GetStudentHistoryAsync(1);
         return new(profile, stops, schedules, trips, history);
     }
@@ -52,7 +52,7 @@ public sealed class RoleDashboardService(
 
         var today = DateOnly.FromDateTime(clock.Now.DateTime);
         var since = today.AddDays(-30);
-        var routeTrips = db.Trips.AsNoTracking().Where(trip => trip.RouteId == student.RouteId);
+        var routeTrips = db.Trips.AsNoTracking().Where(trip => trip.RouteId == student.RouteId && trip.Approval == ApprovalStatus.Approved);
         var upcoming = await TripManagement.ProjectRows(routeTrips
                 .Where(trip => trip.Status == TripStatus.InProgress || (trip.Status == TripStatus.Scheduled && trip.TripDate >= today))
                 .OrderBy(trip => trip.TripDate).ThenBy(trip => trip.StartTime).ThenBy(trip => trip.Id))

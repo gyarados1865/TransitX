@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TransitX.Authorization;
 using TransitX.Models;
 using TransitX.Services;
@@ -74,7 +75,8 @@ public sealed class AttendanceTests(WebApplicationFactory<Program> application) 
             var present = new AttendanceMark(first.Id, AttendanceStatus.Unmarked, AttendanceStatus.Present);
             var absent = new AttendanceMark(second.Id, AttendanceStatus.Unmarked, AttendanceStatus.Absent);
             Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent], false));
-            Assert.Empty(await new TripManagement(driverAccess, session.Contexts).StartAsync(trip.Id));
+            Assert.Empty(await new TripManagement(driverAccess, session.Contexts,
+                application.Services.GetRequiredService<TransportClock>()).StartAsync(trip.Id));
 
             await db.Students.Where(student => student.Id == first.Id).ExecuteUpdateAsync(update => update.SetProperty(student => student.RouteId, otherRoute.Id));
             await db.Students.Where(student => student.Id == outsider.Id).ExecuteUpdateAsync(update => update.SetProperty(student => student.RouteId, route.Id));

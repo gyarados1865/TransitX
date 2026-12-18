@@ -178,3 +178,10 @@
 - Route plans start at the driver's home when it is set: one extra leg, stop times after leaving home, and evening runs that end at home. Students on a route that is being changed keep it, and approval gives them their nearest stops again.
 - Tests cover the full driver route workflow, office decisions and notifications, the home start in timetables and browser road plans, riders not seeing the home pin, and the admin Routes page over HTTP. All 105 tests pass. Ahmed's approved route was checked in the browser.
 
+## Driver schedules and trips with office approval
+
+- `ScheduleManagement` and `TripManagement` now take requests only from drivers, for their own approved route and assigned bus, and give the office approve, disapprove and delete. Trip requests for a date range use a savepoint per day, so a clash skips that day and keeps the rest.
+- Retiring a bus or a driver now ignores trips that were not approved.
+- The driver portal has a Schedules page and a Trips page with the request form. The admin Schedules and Trips pages lost their create and edit forms, and the attendance register lists approved trips only.
+- Tests cover the full schedule and trip workflow for two drivers (requests, duplicates, ownership, approval, disapproval with a note, resubmission, withdrawal, cancellation, running only approved trips, deletion limits and two requests at once), trip approval notices, and the admin Schedules and Trips pages over HTTP. All 106 tests pass. The driver Schedules and Trips pages were checked in the browser as Ahmed.
+

@@ -111,10 +111,10 @@ public sealed class DriverManagement(
         var driver = await db.Drivers.Include(record => record.User).SingleOrDefaultAsync(record => record.Id == id);
         if (driver is null) return ["The driver record could not be found."];
         if (driver.IsActive == active && driver.User.IsActive == active) return [];
-        if (!active && await db.Trips.AnyAsync(trip => trip.DriverId == id &&
+        if (!active && await db.Trips.AnyAsync(trip => trip.DriverId == id && trip.Approval != ApprovalStatus.Rejected &&
             (trip.Status == TripStatus.Scheduled || trip.Status == TripStatus.InProgress)))
         {
-            return ["Reassign scheduled trips and finish ongoing trips before deactivating this driver."];
+            return ["Disapprove or delete this driver's upcoming trips and let ongoing trips finish before deactivating them."];
         }
 
         driver.IsActive = active;

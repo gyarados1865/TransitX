@@ -25,7 +25,20 @@
                     }
                     <td class="table-date">@trip.Date.ToString("dd MMM yyyy")</td><td>@trip.Start.ToString("HH:mm")</td>
                     <td>@trip.End.ToString("HH:mm") @(trip.End < trip.Start ? "(next day)" : null)</td>
-                    <td><RecordStatus Status="trip.Status" /></td>
+                    <td>
+                        @if (trip.Approval == TransitX.Models.ApprovalStatus.Approved)
+                        {
+                            <RecordStatus Status="trip.Status" />
+                        }
+                        else
+                        {
+                            <RecordStatus Status="trip.Approval" />
+                            @if (trip.ReviewNote is not null)
+                            {
+                                <span class="review-note">@trip.ReviewNote</span>
+                            }
+                        }
+                    </td>
                     @if (Actions is not null)
                     {
                         <td class="table-actions">@Actions(trip)</td>
