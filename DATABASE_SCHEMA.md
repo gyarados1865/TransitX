@@ -16,6 +16,7 @@ The initial EF Core migration creates the Identity and transport tables in the `
 | Attendance | Links a boarding-list entry and marking user. A driver link is recorded for driver entries. A trip and student can have only one mark. |
 | RegistrationRequest | One request per applicant Identity account. It records the requested portal, profile details, submission time, and approval time and reviewer when approved. |
 | ProfilePicture | At most one per user, deleted with the account. Stores the JPEG, PNG or WebP bytes, the detected content type and the upload time. |
+| AspNetUsers.AvatarKey | The illustrated avatar a member picked instead of a photo, or null for the initials badge. A check limits it to the six preset keys. Uploading a photo clears it, and picking an avatar deletes the photo, so a member has one picture at a time. |
 | Notification | Belongs to one user and is deleted with the account. Stores the kind, title, body, an optional portal link, the creation time and the read time. Check constraints limit the kind to account, trip, attendance, route, announcement or security, and the link to a local path that cannot leave the site. Indexes serve the newest-first inbox and the unread count. |
 | Announcement | A title (up to 120 characters) and message (up to 1,000) for everyone, all students, all drivers or one route. A check requires a route exactly when the audience is one route, and non-blank text. Deleted with its route; the author link clears if the administrator account is removed. Indexed newest first. |
 

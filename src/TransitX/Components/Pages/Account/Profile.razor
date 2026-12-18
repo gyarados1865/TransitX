@@ -11,7 +11,7 @@
 <PageTitle>My profile | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="My profile" Description="Update your picture and contact details. Change your password in Settings." />
+    <PageHeader Title="My profile" Description="Update your picture or avatar and your contact details. Change your password in Settings." />
     <OperationFeedback Notice="@Notice" Errors="PictureErrors" />
 
     @if (View is null)
@@ -52,6 +52,26 @@
             </section>
 
             <div class="profile-stack">
+                <section class="portal-panel avatar-panel" aria-labelledby="avatar-heading">
+                    <h2 id="avatar-heading">Pick an avatar</h2>
+                    <p class="signup-field-help">Rather not upload a photo? Choose an illustration or your initials. Your choice replaces any uploaded picture.</p>
+                    <form class="avatar-picker" method="post" action="/account/avatar/preset">
+                        <AntiforgeryToken />
+                        <button class="avatar-choice" type="submit" name="avatar" value="" title="Your initials"
+                                aria-pressed="@(View.HasPicture || View.AvatarKey is not null ? "false" : "true")">
+                            <span class="avatar-initials" aria-hidden="true">@ProfileService.Initials(View.FullName)</span>
+                            <span class="visually-hidden">Your initials</span>
+                        </button>
+                        @foreach (var preset in AvatarPresets.All)
+                        {
+                            <button class="avatar-choice" type="submit" name="avatar" value="@preset.Key" title="@preset.Label"
+                                    aria-pressed="@(View.AvatarKey == preset.Key ? "true" : "false")">
+                                <img src="@preset.ImagePath" alt="@preset.Label" width="80" height="80" loading="lazy" />
+                            </button>
+                        }
+                    </form>
+                </section>
+
                 <section class="portal-panel" aria-labelledby="details-heading">
                     <h2 id="details-heading">Contact details</h2>
                     <OperationFeedback Errors="DetailErrors" />
@@ -109,6 +129,8 @@
     {
         ("details", _) => "Your contact details were saved.",
         (_, "updated") => "Your profile picture was updated.",
+        (_, "chosen") => "Your avatar was updated.",
+        (_, "initials") => "Your profile picture now shows your initials.",
         (_, "removed") => "Your profile picture was removed.",
         _ => null
     };
@@ -118,6 +140,7 @@
         "too-large" => ["Choose an image of 1 MB or less."],
         "unsupported" => ["Choose a JPEG, PNG or WebP image."],
         "missing" => ["Choose an image to upload."],
+        "unknown" => ["Choose one of the avatars shown."],
         _ => []
     };
 

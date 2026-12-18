@@ -12,6 +12,10 @@ public sealed class ApplicationUser : IdentityUser
 
     /// <summary>Notification kinds the member turned off in Settings. Account and security notices always arrive.</summary>
     public NotificationMute MutedNotifications { get; set; }
+
+    /// <summary>The illustrated avatar the member picked, shown when no photo is uploaded. Null shows initials.</summary>
+    [MaxLength(32)]
+    public string? AvatarKey { get; set; }
 }
 
 [Flags]

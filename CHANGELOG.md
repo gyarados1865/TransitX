@@ -1,5 +1,10 @@
 # Changelog
 
+## Illustrated avatars
+
+- Members who would rather not upload a photo pick one of six illustrated avatars (four men and two women) or their initials on My profile. The choice shows in the header, the account menu and the profile card.
+- A photo and an avatar replace each other, so each member has one picture at a time.
+
 ## Announcements and attendance export
 
 - Administrators publish announcements to everyone, all students, all drivers or one route's riders and driver from the new Announcements page, and can delete them. Each announcement also arrives as a notification unless the member muted announcements.

@@ -154,3 +154,9 @@
 - `AttendanceExport` writes RFC 4180 CSV with a UTF-8 byte order mark. Values starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading apostrophe. The administrator export covers up to 366 days and 50,000 rows. Both endpoints check the request's user with the same security stamp, role and active-account test as the portal pages, through a new `PortalAccess` overload that takes the user from the request.
 - Tests sign in a temporary administrator over HTTP to render the announcement and attendance pages and download a real CSV. They also cover audience filtering for each role, route-scoped notifications, validation, deletion, CSV quoting and anonymous redirects. Broadcast audiences are tested with directly inserted rows, so the suite never notifies real members.
 - Demo data: one announcement on Main Campus Shuttle, which notified Ali and Ahmed.
+
+## Illustrated avatars
+
+- The `AddAvatarPresets` migration adds a nullable `AvatarKey` to `AspNetUsers`, checked against the six preset keys. The constraint is generated from the avatar catalog, so adding an avatar shows up as a pending model change. It was applied to the development database, and the model check reports no pending changes.
+- `/account/avatar` serves the photo first, then the chosen avatar, then the initials badge, each with its own ETag. Picking an avatar posts to `/account/avatar/preset` with an antiforgery token. Unknown keys are rejected.
+- The avatars are original SVG drawings with a title for screen readers. They wrap as four and three in a narrow panel and sit in one row when there is room. Checked at 1280 and 375 pixels as Ahmed, who was then switched back to his initials.

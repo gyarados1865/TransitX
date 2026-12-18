@@ -213,6 +213,10 @@ namespace TransitX.Data.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AvatarKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -279,6 +283,8 @@ namespace TransitX.Data.Migrations
 
                     b.ToTable("AspNetUsers", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_AspNetUsers_AvatarKey", "\"AvatarKey\" IS NULL OR \"AvatarKey\" IN ('short-hair', 'beard-glasses', 'curly-hair', 'cap', 'hijab', 'long-hair')");
+
                             t.HasCheckConstraint("CK_AspNetUsers_MutedNotifications", "\"MutedNotifications\" BETWEEN 0 AND 15");
                         });
                 });

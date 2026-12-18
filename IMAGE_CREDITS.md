@@ -16,3 +16,7 @@ The photographs in `src/TransitX/wwwroot/images` come from [Unsplash](https://un
 | `coach-sunrise.webp` | Join banner, administrator dashboard | [Coach parked at sunrise](https://unsplash.com/photos/gray-and-black-bus-parked-during-daytime-LR5O79shvro) |
 
 The photographs are illustrative stock images. They do not show Air University or its fleet.
+
+## Avatars
+
+The six illustrated avatars in `src/TransitX/wwwroot/images/avatars` (four men and two women) were drawn for TransitX as SVG and are part of this project. They contain no third-party artwork.

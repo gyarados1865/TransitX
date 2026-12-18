@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TransitX.Authorization;
 using TransitX.Data;
@@ -45,6 +46,23 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
         using var response = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Contains("/login?", response.Headers.Location?.ToString());
+    }
+
+    [Fact]
+    public void EveryPresetAvatarHasALabelledImage()
+    {
+        var images = application.Services.GetRequiredService<AvatarImages>();
+        Assert.Equal(AvatarPresets.All.Count, AvatarPresets.All.Select(preset => preset.Key).Distinct().Count());
+        foreach (var preset in AvatarPresets.All)
+        {
+            var (content, tag) = images.Get(preset);
+            var svg = System.Text.Encoding.UTF8.GetString(content);
+            Assert.StartsWith("<svg xmlns=\"http://www.w3.org/2000/svg\"", svg);
+            Assert.Contains($"<title>{preset.Label}</title>", svg);
+            Assert.DoesNotContain("<script", svg, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("href", svg, StringComparison.OrdinalIgnoreCase);
+            Assert.Matches("^\"a[0-9A-F]{16}\"$", tag);
+        }
     }
 
     [DatabaseFact]
@@ -108,6 +126,44 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
                 new FormUrlEncodedContent([new("__RequestVerificationToken", token)])), "/profile?picture=removed");
             using var afterRemoval = await client.GetAsync("/account/avatar");
             Assert.Equal("image/svg+xml", afterRemoval.Content.Headers.ContentType?.MediaType);
+
+            // Illustrated avatars: one choice at a time, and the photo and the avatar replace each other.
+            var picker = await client.GetStringAsync("/profile");
+            Assert.Contains("Pick an avatar", picker);
+            Assert.Matches("title=\"Your initials\" aria-pressed=\"true\"", picker);
+            Assert.All(AvatarPresets.All, preset => Assert.Contains($"src=\"{preset.ImagePath}\"", picker));
+            FormUrlEncodedContent Choose(string key) => new([new("__RequestVerificationToken", token), new("avatar", key)]);
+            using var unprotected = await client.PostAsync("/account/avatar/preset", new FormUrlEncodedContent([new("avatar", "cap")]));
+            Assert.Equal(HttpStatusCode.BadRequest, unprotected.StatusCode);
+            AssertRedirect(await client.PostAsync("/account/avatar/preset", Choose("dragon")), "/profile?picture=unknown");
+            AssertRedirect(await client.PostAsync("/account/avatar/preset", Choose("hijab")), "/profile?picture=chosen");
+            using var chosen = await client.GetAsync("/account/avatar");
+            Assert.Equal("image/svg+xml", chosen.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("<title>Woman in a hijab</title>", await chosen.Content.ReadAsStringAsync());
+            using var revalidateChosen = new HttpRequestMessage(HttpMethod.Get, "/account/avatar");
+            revalidateChosen.Headers.IfNoneMatch.Add(chosen.Headers.ETag!);
+            Assert.Equal(HttpStatusCode.NotModified, (await client.SendAsync(revalidateChosen)).StatusCode);
+            var withAvatar = await client.GetStringAsync("/profile?picture=chosen");
+            Assert.Contains("Your avatar was updated.", withAvatar);
+            Assert.Matches("value=\"hijab\"[^>]*aria-pressed=\"true\"", withAvatar);
+            Assert.DoesNotMatch("title=\"Your initials\" aria-pressed=\"true\"", withAvatar);
+
+            AssertRedirect(await client.PostAsync("/account/avatar", Upload(token, Png)), "/profile?picture=updated");
+            await db.Entry(user).ReloadAsync();
+            Assert.Null(user.AvatarKey);
+            Assert.DoesNotContain("aria-pressed=\"true\"", await client.GetStringAsync("/profile"));
+            AssertRedirect(await client.PostAsync("/account/avatar/preset", Choose("cap")), "/profile?picture=chosen");
+            Assert.False(await db.ProfilePictures.AnyAsync(row => row.UserId == user.Id));
+            using var cap = await client.GetAsync("/account/avatar");
+            Assert.Contains("<title>Man in a cap</title>", await cap.Content.ReadAsStringAsync());
+            AssertRedirect(await client.PostAsync("/account/avatar/preset", Choose("")), "/profile?picture=initials");
+            using var backToInitials = await client.GetAsync("/account/avatar");
+            Assert.Contains(">PT<", await backToInitials.Content.ReadAsStringAsync());
+            await db.Entry(user).ReloadAsync();
+            Assert.Null(user.AvatarKey);
+            var invalid = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+                db.Users.Where(row => row.Id == user.Id).ExecuteUpdateAsync(update => update.SetProperty(row => row.AvatarKey, "dragon")));
+            Assert.Equal("CK_AspNetUsers_AvatarKey", invalid.ConstraintName);
 
             using var details = await client.PostAsync("/profile", new FormUrlEncodedContent(
             [

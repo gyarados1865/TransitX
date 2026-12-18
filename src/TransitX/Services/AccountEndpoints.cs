@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http.Features;
 
 namespace TransitX.Services;
 
-/// <summary>Profile picture endpoints. Each acts only on the signed-in account.</summary>
+/// <summary>Profile picture and avatar endpoints. Each acts only on the signed-in account.</summary>
 public static class AccountEndpoints
 {
     // The picture limit plus room for the multipart envelope and form fields.
@@ -52,6 +52,21 @@ public static class AccountEndpoints
                     PictureOutcome.TooLarge => "too-large",
                     _ => "unsupported"
                 });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        });
+
+        account.MapPost("/avatar/preset", async (HttpContext context, IAntiforgery antiforgery, ProfileService profiles) =>
+        {
+            if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+            var key = (await context.Request.ReadFormAsync())["avatar"].ToString();
+            try
+            {
+                if (!await profiles.ChooseAvatarAsync(context.User, key)) return Redirect("unknown");
+                return Redirect(key.Length == 0 ? "initials" : "chosen");
             }
             catch (UnauthorizedAccessException)
             {

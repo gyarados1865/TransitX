@@ -55,6 +55,7 @@ builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.AddSingleton<AvatarImages>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.Configure<CampusOptions>(builder.Configuration.GetSection(CampusOptions.Section));
 builder.Services.Configure<RoutingOptions>(builder.Configuration.GetSection(RoutingOptions.Section));
