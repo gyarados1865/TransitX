@@ -1,6 +1,6 @@
 # TransitX completion report
 
-TransitX delivers the university transport workflows in the semester scope for Air University, Islamabad. Administrators manage routes, stops, schedules, fleet, user accounts and announcements. Drivers plan their route's stops on a map, manage their trip assignments, see their riders and mark attendance. Students pin their home to get the nearest stop, see pickup times, upcoming trips and announcements, and review their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
+TransitX delivers the university transport workflows in the semester scope for Air University, Islamabad. Drivers plan their own route from home through their stops to campus, and request schedules and trips, which the transport office approves, disapproves or deletes. Administrators also manage the fleet, user accounts and announcements, and view and export attendance. Drivers see their riders and mark attendance. Students pin their home to get the nearest stop, see pickup times, upcoming trips and announcements, and review their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
 
 ## Delivery and verification
 
@@ -50,4 +50,9 @@ The delivery commit is published on [the private TransitX repository](https://gi
 
 Route timing comes from OpenStreetMap road data through OSRM, with a distance estimate as a fallback. The public OSRM servers accept only TLS 1.3, which Windows 10 cannot negotiate, so on Windows 10 the editor's browser fetches the route and the server checks it before saving. Home pins are visible only to their student. [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-Signup leaves the account inactive and without a role until an administrator approves it. Approval creates the matching profile in the same transaction. Student approval requires an active route. The scope's rule that administrators control account creation and role assignment still holds.
+Signup leaves the account inactive and without a role until an administrator approves it. Approval creates the matching profile in the same transaction. Student approval requires a route in service: the student is put on the route of the stop nearest the home they pinned at signup. The scope's rule that administrators control account creation and role assignment still holds.
+
+## Driver-led planning update
+
+A later requirements update moved planning to drivers. Drivers create their route from home through their stops to Air University, and TransitX can find the shortest stop order and plans the road route. Drivers request morning and evening schedules and the trips that run on them. The transport office approves, disapproves or deletes each request and no longer creates them. Only approved routes, schedules and trips are in service, and the admin menu counts what is waiting. Administrators view and export attendance, and only drivers mark it. Each driver is given a free bus when approved. Students pin their home at signup and are given the nearest stop on approval. The update was delivered in five tested and pushed parts, and the [progress log](PROGRESS.md) records them.
+

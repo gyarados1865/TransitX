@@ -1,5 +1,10 @@
 # Changelog
 
+## Best stop order and portal sweep
+
+- Drivers can choose **Find best order** on My route. TransitX arranges the stops into the shortest run from the driver's home to Air University (the exact best order for up to 12 stops), then plans the road route and times through them.
+- Wording across the driver, admin and landing pages now matches the driver-led flow, and the README walkthrough follows it.
+
 ## Student home at signup
 
 - Student signup has a map: students pin their home by clicking, dragging the pin or using their device's location. The pin must be within the service area, and only the student and the transport office see it.

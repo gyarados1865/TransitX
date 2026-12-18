@@ -152,6 +152,17 @@
                     </div>
                 }
 
+                @if (Map.CanEdit && Map.Stops.Count >= 2)
+                {
+                    <div class="stop-list-tools">
+                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="ArrangeAsync"
+                                disabled="@(Busy || Map.Start is null || Map.Stops.Any(stop => !stop.IsPlaced))"
+                                title="@(Map.Start is null ? "Set your home first" : "Shortest order from your home to campus")">
+                            <Icon Name="route" Size="16" /> Find best order
+                        </button>
+                        <span class="text-secondary">Arranges your stops into the shortest run from your home to @Map.CampusName.</span>
+                    </div>
+                }
                 <ol class="route-stop-list" aria-label="Stops in morning order">
                     <li class="stop-item stop-item-home @(Map.Start is null ? "is-unplaced" : null)">
                         <span class="stop-dot stop-dot-home"><Icon Name="home" Size="14" /></span>
@@ -361,6 +372,8 @@
     private Task SaveAsync() => ChangeAsync(() => Maps.UpdateStopAsync(RouteId, Editing!), "Stop saved.");
     private Task MoveAsync(int id, bool earlier) => ChangeAsync(() => Maps.MoveStopAsync(RouteId, id, earlier), "Stop order updated. Times were recalculated.");
     private Task RemoveAsync(int id) => ChangeAsync(() => Maps.DeleteStopAsync(RouteId, id), "Stop removed.");
+    private Task ArrangeAsync() => ChangeAsync(() => Maps.ArrangeStopsAsync(RouteId),
+        "Stops arranged in the shortest order from your home. The road route and times were recalculated.");
     private Task RecalculateAsync() => ChangeAsync(() => Maps.RecalculateAsync(RouteId), "Route recalculated.", reportRoad: true);
 
     /// <summary>

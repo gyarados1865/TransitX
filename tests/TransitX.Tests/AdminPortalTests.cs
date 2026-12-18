@@ -154,4 +154,23 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
             await db.Routes.Where(record => record.Id == route.Id).ExecuteDeleteAsync();
         }
     }
+
+    [DatabaseFact]
+    public async Task EveryAdminPageLoadsWithoutErrors()
+    {
+        await using var admin = await SignedInAdmin.CreateAsync(application);
+        foreach (var path in new[]
+        {
+            "/admin", "/admin/registrations", "/admin/students", "/admin/drivers", "/admin/buses", "/admin/routes",
+            "/admin/schedules", "/admin/trips", "/admin/attendance", "/admin/announcements"
+        })
+        {
+            using var response = await admin.Client.GetAsync(path);
+            Assert.True(response.StatusCode == System.Net.HttpStatusCode.OK, $"{path} returned {response.StatusCode}.");
+            var page = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("could not be completed", page);
+            Assert.DoesNotContain("no longer has access", page);
+            Assert.DoesNotContain("could not load", page);
+        }
+    }
 }

@@ -200,3 +200,9 @@
 - `RegistrationService` stores the pin on the request, previews the nearest stop for the office, and on approval assigns the student's route, stop and home from the nearest placed stop on any route in service.
 - The signup test now covers a missing pin, a pin outside the service area, the stored pin, the stop preview, approval onto the nearest stop's route, and the welcome notice. All 107 tests pass. In the browser, the signup map loaded on campus, a click placed the pin and filled the hidden fields, and the map started again after switching between the Student and Driver signup pages. No signup was submitted on the shared database.
 
+## Best stop order and portal sweep
+
+- `StopOrdering` finds the shortest straight-line order from the driver's home through the stops to campus: Held-Karp for up to 12 stops, and nearest-neighbour improved by 2-opt above that. `RouteMapService.ArrangeStopsAsync` renumbers the stops and plans the route again.
+- Updated pages that still said the office assigns routes and buses, the landing page steps, the README walkthrough and the completion report.
+- New tests: the ordering against every permutation of seven stops, stops along a line, large random routes, the driver action on a real route plan, and every admin page loading without an error. All 116 tests pass.
+

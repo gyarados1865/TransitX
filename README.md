@@ -55,19 +55,23 @@ Enter your name, email, and a password with at least 12 characters, including up
 
 The landing page links to separate sign-ins for [Students](https://localhost:7018/login/student), [Drivers](https://localhost:7018/login/driver), and [Administrators](https://localhost:7018/login/admin). A successful role-specific sign-in opens that role's dashboard directly. New users can choose [Student signup](https://localhost:7018/signup/student) or [Driver signup](https://localhost:7018/signup/driver) and choose their own password.
 
-An administrator opens **Signup requests**, verifies the applicant’s email and registration or license number, and approves or declines the request. Approval activates the account and creates its portal profile. Student approval requires an active route. Declining removes the pending account so the applicant can apply again.
+Students pin their home on a map when they apply. An administrator opens **Signup requests**, verifies the applicant’s email and registration or license number, and approves or declines the request. Approval activates the account and creates its portal profile. An approved student is put on the route of the stop nearest their home, among the routes in service, and an approved driver is given a free bus. Declining removes the pending account so the applicant can apply again.
+
+Drivers plan routes, schedules and trips, and the transport office reviews them. Each request waits for approval, and the admin menu shows how many are waiting.
 
 | Role | Workflows |
 | --- | --- |
-| Administrator | Review the live dashboard, manage student and driver accounts, assign drivers to routes, register buses, place route stops on the map, set schedules for each direction, assign and cancel trips, review or correct attendance, export attendance as CSV, and publish announcements. |
-| Driver | Plan the assigned route's stops on the map, see riders grouped by stop, view assigned trips, preview the boarding list, start a trip, record Present or Absent for each student, complete the trip, and read announcements. |
-| Student | Pin a home location to get the nearest stop, view the route map, pickup and drop-off times, upcoming trips with the bus and driver, announcements, notifications, and personal attendance history and rate, with a CSV download. |
+| Administrator | Review the live dashboard and the counts of waiting requests, approve or decline signups, approve, disapprove or delete driver routes, schedules and trips, approve again, disapprove or delete students and drivers, register buses and change a driver's bus, view and export attendance as CSV, and publish announcements. |
+| Driver | Set a home and plan a route from it through stops to Air University (or let TransitX find the best stop order), submit it for approval, request morning and evening schedules and the trips that run on them, see riders grouped by stop, start an approved trip, record Present or Absent for each student, complete the trip, and read announcements. |
+| Student | Pin a home at signup to get the nearest stop, move it later under **My route**, view the route map, pickup and drop-off times, upcoming trips with the bus and driver, announcements, notifications, and personal attendance history and rate, with a CSV download. |
 
-1. Sign in as the administrator. Create an active route, place its stops on the map (or assign the route to a driver, who places them under **My route**), and create a morning and a return schedule on the intended trip day.
-2. Register an active bus. Have the driver and students submit their signup forms. Open **Signup requests** as the administrator, assign each student to the route, and approve the requests.
-3. Create a trip with that route, bus, and driver. If you attach a recurring schedule, choose a day it operates.
-4. Sign in as the driver, select the trip from **Assigned trips**, and start it. Open its boarding list, mark every student, save attendance, then complete the trip.
-5. Sign in as a student. Pin a home under **My route** to get the nearest stop and its pickup time, then check the dashboard and the recorded result in **My attendance**. Use the administrator's **Attendance** register to demonstrate a correction.
+1. Sign in as the administrator and register an active bus. Have a driver submit the driver signup form, then approve it under **Signup requests**. The driver is given the free bus.
+2. Sign in as the driver. Under **My route**, create the route, set your home, place the stops on the map, choose **Find best order** if you like, and submit the route. As the administrator, approve it under **Routes**.
+3. As the driver, request a morning and an evening schedule under **Schedules**. As the administrator, approve them under **Schedules**.
+4. As the driver, request trips from an approved schedule under **Trips**. As the administrator, approve them under **Trips**.
+5. Have students submit the student signup form with their home pinned, and approve them. Each student is put on the route with the stop nearest their home.
+6. As the driver, start an approved trip, open its boarding list, mark every student, save attendance, then complete the trip.
+7. Sign in as a student to see the stop, its pickup time, the dashboard and the recorded result in **My attendance**. As the administrator, view and export the register under **Attendance**.
 
 ## Maps and routing
 

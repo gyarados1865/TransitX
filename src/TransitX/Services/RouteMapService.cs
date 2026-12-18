@@ -248,6 +248,26 @@ public sealed class RouteMapService(
         return [];
     });
 
+    /// <summary>
+    /// Puts the driver's stops in the shortest order from their home to campus, then plans the road route again through
+    /// that order.
+    /// </summary>
+    public Task<IReadOnlyList<string>> ArrangeStopsAsync(int routeId) => EditAsync(routeId, async db =>
+    {
+        if (await HomeAsync(db, routeId) is not { } home) return ["Set your home first. The best order starts from it."];
+        var stops = await db.RouteStops.Where(stop => stop.RouteId == routeId).OrderBy(stop => stop.StopOrder).ToListAsync();
+        if (stops.Count < 2) return ["Add at least two stops to arrange them."];
+        if (stops.Any(stop => stop.Latitude is null || stop.Longitude is null)) return ["Place every stop on the map first."];
+
+        var order = StopOrdering.Shortest(home, [.. stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value))], CampusPoint);
+        // Positions are unique within a route, so move every stop out of the way before numbering them again.
+        var offset = stops.Max(stop => stop.StopOrder);
+        foreach (var stop in stops) stop.StopOrder += offset;
+        await db.SaveChangesAsync();
+        for (var position = 0; position < order.Length; position++) stops[order[position]].StopOrder = position + 1;
+        return [];
+    });
+
     public Task<IReadOnlyList<string>> DeleteStopAsync(int routeId, int stopId) => EditAsync(routeId, async db =>
     {
         var deleted = await db.RouteStops.Where(stop => stop.RouteId == routeId && stop.Id == stopId).ExecuteDeleteAsync();

@@ -89,7 +89,7 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
         var driver = await db.Drivers.AsNoTracking().Where(record => record.UserId == user && record.IsActive)
             .Select(record => new { record.Id, record.RouteId, record.BusId, record.User.FullName }).SingleOrDefaultAsync()
             ?? throw new UnauthorizedAccessException();
-        if (driver.BusId is not int busId) return new(0, [], ["You have no bus yet. The transport office assigns one when a bus is free."]);
+        if (driver.BusId is not int busId) return new(0, [], ["You have no bus yet. You are given one as soon as a bus is free."]);
         await TransportLocks.DriverAsync(db, driver.Id);
         await TransportLocks.BusAsync(db, busId);
         await TransportLocks.ScheduleAsync(db, input.ScheduleId);

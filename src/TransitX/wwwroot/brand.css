@@ -1530,3 +1530,4 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .home-picker-map.leaflet-container { cursor: crosshair; }
 .home-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; font-size: .88rem; }
 .home-picker-actions [data-home-status].is-error { color: var(--bs-danger, #dc3545); }
+.stop-list-tools { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; margin-bottom: .75rem; font-size: .85rem; }

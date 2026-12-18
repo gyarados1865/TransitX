@@ -55,6 +55,7 @@ public sealed class RouteApprovalTests(WebApplicationFactory<Program> applicatio
             Assert.Equal(["G-9 Markaz", "G-10 Markaz"], (await maps.GetAsync(id))!.Stops.Select(stop => stop.Name));
             Assert.Equal(2, (await maps.GetAsync(id))!.LegSeconds!.Count);
             Assert.Contains(await maps.SubmitRouteAsync(id), error => error.Contains("home", StringComparison.Ordinal));
+            Assert.Contains("home", Assert.Single(await maps.ArrangeStopsAsync(id)));
 
             // The home starts the route: one more leg, and the first stop is reached after leaving home.
             Assert.NotEmpty(await maps.SetDriverHomeAsync(31.52, 74.35));
@@ -65,6 +66,12 @@ public sealed class RouteApprovalTests(WebApplicationFactory<Program> applicatio
             Assert.Equal(3, planned.LegSeconds!.Count);
             Assert.Equal(4, RouteMapService.RoadPoints(planned)!.Count);
             Assert.Equal(new GeoPoint(33.668, 72.996), RouteMapService.RoadPoints(planned)![0]);
+
+            // Find best order: G-10 lies between the home and G-9 on the way to campus, so it comes first.
+            Assert.Empty(await maps.ArrangeStopsAsync(id));
+            var arranged = (await maps.GetAsync(id))!;
+            Assert.Equal(["G-10 Markaz", "G-9 Markaz"], arranged.Stops.Select(stop => stop.Name));
+            Assert.Equal(3, arranged.LegSeconds!.Count);
 
             Assert.Empty(await maps.SubmitRouteAsync(id));
             var pending = (await maps.GetAsync(id))!;
