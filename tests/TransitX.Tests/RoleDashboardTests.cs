@@ -99,6 +99,19 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
 
             Assert.Equal(AttendanceStatus.Present, Assert.Single((await forStudent.GetStudentTripsAsync())!.Recent).Mark);
 
+            // CSV exports: the register for administrators and a student's own history, checked against the request's user.
+            var export = new AttendanceExport(session.Access, session.Contexts);
+            var register = await export.ForAdminAsync(session.Principal, trip.TripDate, trip.TripDate);
+            Assert.StartsWith("Date,Departure,Route,Bus,Driver,Student,Registration number", register);
+            Assert.Contains($"{trip.TripDate:yyyy-MM-dd},08:00,Dashboard route {token},{token},Dashboard test driver,Dashboard test student,{token.ToUpperInvariant()},Computing,Present", register);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => export.ForAdminAsync(session.Principal, trip.TripDate, trip.TripDate.AddDays(400)));
+            var studentPrincipal = await session.PrincipalForAsync(student.User);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => export.ForAdminAsync(studentPrincipal, trip.TripDate, trip.TripDate));
+            var own = await export.ForStudentAsync(studentPrincipal);
+            Assert.Equal(2, own.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
+            Assert.Contains($"Dashboard route {token},{token},Present", own);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await export.ForStudentAsync(await session.PrincipalForAsync(driver.User)));
+
             // Riders are grouped by the stop each student boards at, without home locations or contact details.
             await db.Drivers.Where(item => item.Id == driver.Id).ExecuteUpdateAsync(update => update.SetProperty(item => item.RouteId, route.Id));
             await db.Students.Where(item => item.Id == student.Id).ExecuteUpdateAsync(update => update.SetProperty(item => item.StopId, gate.Id));

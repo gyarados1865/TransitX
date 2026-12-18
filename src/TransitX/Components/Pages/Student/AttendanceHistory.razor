@@ -8,7 +8,13 @@
 <PageTitle>My attendance | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="My attendance" Description="Review your recorded trips and boarding attendance." />
+    <PageHeader Title="My attendance" Description="Review your recorded trips and boarding attendance.">
+        <Actions>
+            <a class="btn btn-outline-secondary" href="/student/attendance/export" download data-enhance-nav="false">
+                <Icon Name="download" Size="18" /> Download CSV
+            </a>
+        </Actions>
+    </PageHeader>
     <OperationFeedback Errors="Errors" />
     @if (Report is null && Busy)
     {

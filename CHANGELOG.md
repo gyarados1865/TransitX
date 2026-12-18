@@ -1,5 +1,11 @@
 # Changelog
 
+## Announcements and attendance export
+
+- Administrators publish announcements to everyone, all students, all drivers or one route's riders and driver from the new Announcements page, and can delete them. Each announcement also arrives as a notification unless the member muted announcements.
+- Students and drivers read the announcements meant for them on a new Announcements tab. The newest one from the last two weeks is featured on their dashboard.
+- Administrators download every attendance mark between two dates as CSV from the attendance register, and students download their own history from My attendance. Cells that a spreadsheet would treat as formulas are written as text.
+
 ## Portal tabs, trips and riders
 
 - Student and driver pages share a tab bar under the top bar: Overview, My route, Trips and Attendance for students; Overview, My route, Trips and Riders for drivers. On narrow screens it scrolls sideways with the current tab in view.

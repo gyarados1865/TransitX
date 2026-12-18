@@ -3,6 +3,7 @@
 @inherits ManagementPage
 @using TransitX.Services
 @inject RoleDashboardService DashboardService
+@inject AnnouncementService AnnouncementFeed
 
 <PageTitle>Driver dashboard | TransitX</PageTitle>
 
@@ -11,6 +12,7 @@
         <Actions><a class="btn btn-primary" href="/driver/trips">Assigned trips</a></Actions>
     </PageHeader>
     <OperationFeedback Errors="Errors" />
+    <LatestAnnouncement Item="Latest" />
     @if (Data is null && Busy)
     {
         <LoadingStatus Message="Loading your assignments…" />
@@ -54,5 +56,11 @@
 
 @code {
     private DriverDashboardData? Data { get; set; }
-    protected override Task OnInitializedAsync() => RunAsync(async () => Data = await DashboardService.GetDriverAsync());
+    private AnnouncementRow? Latest { get; set; }
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Data = await DashboardService.GetDriverAsync();
+        Latest = await AnnouncementFeed.LatestAsync(TimeSpan.FromDays(14));
+    });
 }

@@ -22,7 +22,8 @@
         new("/student", "Overview", "dashboard", Exact: true),
         new("/student/route", "My route", "map"),
         new("/student/trips", "Trips", "trips"),
-        new("/student/attendance", "Attendance", "attendance")
+        new("/student/attendance", "Attendance", "attendance"),
+        new("/announcements", "Announcements", "megaphone")
     ];
 
     private static readonly Tab[] DriverTabs =
@@ -30,18 +31,19 @@
         new("/driver", "Overview", "dashboard", Exact: true),
         new("/driver/route", "My route", "map"),
         new("/driver/trips", "Trips", "trips"),
-        new("/driver/riders", "Riders", "users")
+        new("/driver/riders", "Riders", "users"),
+        new("/announcements", "Announcements", "megaphone")
     ];
 
     private Tab[]? Tabs => Portal switch { "student" => StudentTabs, "driver" => DriverTabs, _ => null };
 
-    // Only on the portal's own pages, not on shared pages such as the profile.
+    // Only on the portal's own pages and the announcements they link to, not on shared pages such as the profile.
     private bool Visible
     {
         get
         {
             var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
-            return path == "/" + Portal || path.StartsWith($"/{Portal}/", StringComparison.OrdinalIgnoreCase);
+            return path == "/" + Portal || path == "/announcements" || path.StartsWith($"/{Portal}/", StringComparison.OrdinalIgnoreCase);
         }
     }
 

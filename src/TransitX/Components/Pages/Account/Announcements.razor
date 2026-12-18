@@ -1,0 +1,47 @@
+@page "/announcements"
+@attribute [Authorize(Roles = $"{PortalRoles.Admin},{PortalRoles.Driver},{PortalRoles.Student}")]
+@inherits ManagementPage
+@using TransitX.Services
+@inject AnnouncementService AnnouncementFeed
+@inject TransportClock Clock
+
+<PageTitle>Announcements | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Announcements" Description="News from the transport office: service changes, holidays and route updates." />
+    <OperationFeedback Errors="Errors" />
+    @if (Items is null && Busy)
+    {
+        <LoadingStatus Message="Loading announcements…" />
+    }
+    else if (Items is { Count: 0 })
+    {
+        <section class="portal-panel empty-feature">
+            <Icon Name="megaphone" Size="36" />
+            <h2>No announcements yet</h2>
+            <p>When the transport office posts news for you, it appears here and in your notifications.</p>
+        </section>
+    }
+    else if (Items is not null)
+    {
+        <ol class="announcement-list announcement-feed">
+            @foreach (var item in Items)
+            {
+                <li class="announcement-card" data-reveal>
+                    <div class="announcement-meta">
+                        <span class="record-status status-info">@item.AudienceLabel</span>
+                        <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("dddd dd MMMM, HH:mm")</time>
+                    </div>
+                    <h2>@item.Title</h2>
+                    <p>@item.Body</p>
+                    <div class="announcement-footer"><span>@(item.Author is null ? "Transport office" : $"From {item.Author}, transport office")</span></div>
+                </li>
+            }
+        </ol>
+    }
+</main>
+
+@code {
+    private IReadOnlyList<AnnouncementRow>? Items { get; set; }
+    protected override Task OnInitializedAsync() => RunAsync(async () => Items = await AnnouncementFeed.ListAsync());
+}

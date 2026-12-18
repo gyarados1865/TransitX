@@ -4,12 +4,25 @@
 @inherits ManagementPage
 @using TransitX.Services
 @inject TripManagement TripService
+@inject TransportClock Clock
 
 <PageTitle>Attendance register | TransitX</PageTitle>
 
 <main>
     <PageHeader Title="Attendance register" Description="Open a trip to review its boarding list and manual attendance." />
     <OperationFeedback Errors="Errors" />
+    <section class="portal-panel editor-panel" aria-labelledby="export-heading">
+        <h2 id="export-heading">Export attendance</h2>
+        <p class="panel-intro">Download every Present and Absent mark between two dates as a CSV file for a spreadsheet, up to a year at a time.</p>
+        @* A plain form: the browser downloads the file and the page stays open. *@
+        <form class="filter-bar" method="get" action="/admin/attendance/export">
+            <div><label for="export-from">From</label>
+                <input id="export-from" class="form-control" type="date" name="from" value="@DefaultFrom" required /></div>
+            <div><label for="export-to">To</label>
+                <input id="export-to" class="form-control" type="date" name="to" value="@DefaultTo" required /></div>
+            <button type="submit" class="btn btn-outline-primary"><Icon Name="download" Size="18" /> Download CSV</button>
+        </form>
+    </section>
     <section class="portal-panel">
         <h2>Trips</h2>
         <form class="filter-bar" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
@@ -39,6 +52,8 @@
 
 @code {
     private string? Search { get; set; }
+    private string DefaultTo => DateOnly.FromDateTime(Clock.Now.DateTime).ToString("yyyy-MM-dd");
+    private string DefaultFrom => DateOnly.FromDateTime(Clock.Now.DateTime).AddDays(-29).ToString("yyyy-MM-dd");
     private TablePage<TripRow>? Page { get; set; }
     protected override Task OnInitializedAsync() => LoadAsync(1);
     private Task LoadAsync(int page) => RunAsync(async () => Page = await TripService.ListForAdminAsync(Search, null, page));

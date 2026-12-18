@@ -19,9 +19,14 @@ public sealed class PortalAccess(
         return (await RequireRoleAsync(role), role);
     }
 
-    public async Task<string> RequireRoleAsync(string role, CancellationToken cancellationToken = default)
+    public async Task<string> RequireRoleAsync(string role, CancellationToken cancellationToken = default) =>
+        await RequireRoleAsync((await authentication.GetAuthenticationStateAsync()).User, role, cancellationToken);
+
+    /// <summary>
+    /// The same check for a request's user, for endpoints outside Blazor where the component authentication state is not set.
+    /// </summary>
+    public async Task<string> RequireRoleAsync(ClaimsPrincipal principal, string role, CancellationToken cancellationToken = default)
     {
-        var principal = (await authentication.GetAuthenticationStateAsync()).User;
         var claims = options.Value.ClaimsIdentity;
         var userId = principal.FindFirstValue(claims.UserIdClaimType);
         var stamp = principal.FindFirstValue(claims.SecurityStampClaimType);

@@ -3,6 +3,7 @@
 @inherits ManagementPage
 @using TransitX.Services
 @inject RoleDashboardService DashboardService
+@inject AnnouncementService AnnouncementFeed
 
 <PageTitle>Student dashboard | TransitX</PageTitle>
 
@@ -11,6 +12,7 @@
         <Actions><a class="btn btn-primary" href="/student/attendance">My attendance</a></Actions>
     </PageHeader>
     <OperationFeedback Errors="Errors" />
+    <LatestAnnouncement Item="Latest" />
     @if (Data is null && Busy)
     {
         <LoadingStatus Message="Loading your transport details…" />
@@ -127,5 +129,11 @@
 
 @code {
     private StudentDashboardData? Data { get; set; }
-    protected override Task OnInitializedAsync() => RunAsync(async () => Data = await DashboardService.GetStudentAsync());
+    private AnnouncementRow? Latest { get; set; }
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Data = await DashboardService.GetStudentAsync();
+        Latest = await AnnouncementFeed.LatestAsync(TimeSpan.FromDays(14));
+    });
 }

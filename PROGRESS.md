@@ -146,3 +146,11 @@
 - `RoleDashboardService.GetStudentTripsAsync` lists up to 20 upcoming and 20 recent trips on the student's route, joined to the student's own attendance. `GetDriverRidersAsync` lists active students on the driver's assigned route with their stop.
 - Tests cover role checks, the attendance join, rider grouping, the tab markup on student pages and its absence on the profile page, and anonymous redirects for the new pages.
 - Demo data in the development database: bus TX-101 with an upcoming trip on Mon 21 Dec and a completed trip on Thu 17 Dec on Main Campus Shuttle (Ali marked Present), and Ahmed assigned to the route with stops F-10 Markaz and F-8 Markaz.
+
+## Announcements and attendance export
+
+- The `AddAnnouncements` migration adds the `Announcements` table with audience, route and text checks. It was applied to the development database, and the model check reports no pending changes.
+- `AnnouncementService` publishes an announcement and its notifications in one transaction. Students see announcements for everyone, for students and for their route. Drivers see those for everyone, for drivers and for their assigned route.
+- `AttendanceExport` writes RFC 4180 CSV with a UTF-8 byte order mark. Values starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading apostrophe. The administrator export covers up to 366 days and 50,000 rows. Both endpoints check the request's user with the same security stamp, role and active-account test as the portal pages, through a new `PortalAccess` overload that takes the user from the request.
+- Tests sign in a temporary administrator over HTTP to render the announcement and attendance pages and download a real CSV. They also cover audience filtering for each role, route-scoped notifications, validation, deletion, CSV quoting and anonymous redirects. Broadcast audiences are tested with directly inserted rows, so the suite never notifies real members.
+- Demo data: one announcement on Main Campus Shuttle, which notified Ali and Ahmed.

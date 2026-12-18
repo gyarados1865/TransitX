@@ -26,6 +26,7 @@ internal sealed class AdminTestSession : IAsyncDisposable
         Scopes = scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>();
         var options = scope.ServiceProvider.GetRequiredService<IOptions<IdentityOptions>>();
         Access = new PortalAccess(new FixedAuthenticationState(principal), Contexts, options);
+        Principal = principal;
     }
 
     public ApplicationDbContext Database { get; }
@@ -33,6 +34,12 @@ internal sealed class AdminTestSession : IAsyncDisposable
     public IDbContextFactory<ApplicationDbContext> Contexts { get; }
     public IServiceScopeFactory Scopes { get; }
     public PortalAccess Access { get; }
+
+    /// <summary>The temporary administrator as a signed-in request would carry them.</summary>
+    public ClaimsPrincipal Principal { get; }
+
+    public Task<ClaimsPrincipal> PrincipalForAsync(ApplicationUser user) =>
+        scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>().CreateUserPrincipalAsync(user);
 
     public async Task<PortalAccess> AccessForAsync(ApplicationUser user)
     {

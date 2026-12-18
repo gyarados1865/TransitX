@@ -1,0 +1,20 @@
+@using TransitX.Services
+@inject TransportClock Clock
+
+@* The newest announcement for the member, featured on their dashboard. *@
+@if (Item is not null)
+{
+    <a class="latest-announcement" href="/announcements" data-reveal>
+        <span class="latest-announcement-icon"><Icon Name="megaphone" Size="22" /></span>
+        <span class="latest-announcement-text">
+            <span class="latest-announcement-label">Announcement · @Clock.Local(Item.CreatedAt).ToString("ddd dd MMM")</span>
+            <strong>@Item.Title</strong>
+            <span>@(Item.Body.Length > 160 ? Item.Body[..157].TrimEnd() + "…" : Item.Body)</span>
+        </span>
+        <Icon Name="arrow-right" Size="18" Class="latest-announcement-arrow" />
+    </a>
+}
+
+@code {
+    [Parameter] public AnnouncementRow? Item { get; set; }
+}

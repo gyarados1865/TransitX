@@ -59,9 +59,9 @@ An administrator opens **Signup requests**, verifies the applicant’s email and
 
 | Role | Workflows |
 | --- | --- |
-| Administrator | Review the live dashboard, manage student and driver accounts, assign drivers to routes, register buses, place route stops on the map, set schedules for each direction, assign and cancel trips, and review or correct attendance. |
-| Driver | Plan the assigned route's stops on the map, view assigned trips, preview the boarding list, start a trip, record Present or Absent for each student, and complete the trip. |
-| Student | Pin a home location to get the nearest stop, view the route map, pickup and drop-off times, bus, trip status, notifications, and personal attendance history and rate. |
+| Administrator | Review the live dashboard, manage student and driver accounts, assign drivers to routes, register buses, place route stops on the map, set schedules for each direction, assign and cancel trips, review or correct attendance, export attendance as CSV, and publish announcements. |
+| Driver | Plan the assigned route's stops on the map, see riders grouped by stop, view assigned trips, preview the boarding list, start a trip, record Present or Absent for each student, complete the trip, and read announcements. |
+| Student | Pin a home location to get the nearest stop, view the route map, pickup and drop-off times, upcoming trips with the bus and driver, announcements, notifications, and personal attendance history and rate, with a CSV download. |
 
 1. Sign in as the administrator. Create an active route, place its stops on the map (or assign the route to a driver, who places them under **My route**), and create a morning and a return schedule on the intended trip day.
 2. Register an active bus. Have the driver and students submit their signup forms. Open **Signup requests** as the administrator, assign each student to the route, and approve the requests.

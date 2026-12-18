@@ -1,0 +1,116 @@
+@page "/admin/announcements"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = PortalRoles.Admin)]
+@inherits ManagementPage
+@using TransitX.Models
+@using TransitX.Services
+@inject AnnouncementService AnnouncementFeed
+@inject TransportClock Clock
+
+<PageTitle>Announcements | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Announcements" Description="Tell students and drivers about delays, holidays and route changes. Each announcement also arrives as a notification." />
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    <div class="announcement-layout">
+        <section class="portal-panel" aria-labelledby="compose-heading">
+            <h2 id="compose-heading">New announcement</h2>
+            <EditForm Model="Draft" OnValidSubmit="PublishAsync" class="portal-form" @key="Draft">
+                <DataAnnotationsValidator />
+                <fieldset disabled="@Busy">
+                    <label for="announcement-audience">Who should see it</label>
+                    <InputSelect id="announcement-audience" @bind-Value="Draft.Audience">
+                        <option value="@AnnouncementAudience.Everyone">Everyone</option>
+                        <option value="@AnnouncementAudience.Students">All students</option>
+                        <option value="@AnnouncementAudience.Drivers">All drivers</option>
+                        <option value="@AnnouncementAudience.Route">One route: its riders and driver</option>
+                    </InputSelect>
+                    @if (Draft.Audience == AnnouncementAudience.Route)
+                    {
+                        <label for="announcement-route">Route</label>
+                        <InputSelect id="announcement-route" @bind-Value="Draft.RouteId">
+                            <option value="">Choose a route</option>
+                            @foreach (var route in Routes)
+                            {
+                                <option value="@route.Id">@route.Name</option>
+                            }
+                        </InputSelect>
+                    }
+                    <label for="announcement-title">Title</label>
+                    <InputText id="announcement-title" @bind-Value="Draft.Title" maxlength="120" placeholder="For example, No service on Friday" />
+                    <ValidationMessage For="() => Draft.Title" />
+                    <label for="announcement-body">Message</label>
+                    <InputTextArea id="announcement-body" @bind-Value="Draft.Body" maxlength="1000" rows="5"
+                                   placeholder="Buses will not run on Friday 25 December. Services resume on Monday." />
+                    <ValidationMessage For="() => Draft.Body" />
+                    <div class="editor-actions">
+                        <button type="submit" class="btn btn-primary"><Icon Name="megaphone" Size="18" /> Publish</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+
+        <section class="portal-panel" aria-labelledby="sent-heading">
+            <h2 id="sent-heading">Published</h2>
+            @if (Items is null)
+            {
+                <LoadingStatus Message="Loading announcements…" />
+            }
+            else if (Items.Count == 0)
+            {
+                <EmptyState Message="Nothing has been announced yet." />
+            }
+            else
+            {
+                <ol class="announcement-list">
+                    @foreach (var item in Items)
+                    {
+                        <li @key="item.Id" class="announcement-card">
+                            <div class="announcement-meta">
+                                <span class="record-status status-info">@item.AudienceLabel</span>
+                                <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("ddd dd MMM, HH:mm")</time>
+                            </div>
+                            <h3>@item.Title</h3>
+                            <p>@item.Body</p>
+                            <div class="announcement-footer">
+                                <span>@(item.Author is null ? "Transport office" : $"By {item.Author}")</span>
+                                <ConfirmButton Label="Delete" Prompt="@($"Delete the announcement \"{item.Title}\"? Notifications already sent stay in inboxes.")"
+                                               Disabled="Busy" Confirmed="() => DeleteAsync(item.Id)" />
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    </div>
+</main>
+
+@code {
+    private AnnouncementInput Draft { get; set; } = new();
+    private IReadOnlyList<AnnouncementRow>? Items { get; set; }
+    private IReadOnlyList<AnnouncementRouteOption> Routes { get; set; } = [];
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Routes = await AnnouncementFeed.ListRoutesAsync();
+        Items = await AnnouncementFeed.ListAsync();
+    });
+
+    private Task PublishAsync() => RunAsync(async () =>
+    {
+        Notice = null;
+        var result = await AnnouncementFeed.PublishAsync(Draft);
+        Errors = result.Errors;
+        if (Errors.Count > 0) return;
+        Notice = result.Recipients == 1 ? "Published and sent to 1 member." : $"Published and sent to {result.Recipients} members.";
+        Draft = new();
+        Items = await AnnouncementFeed.ListAsync();
+    });
+
+    private Task DeleteAsync(int id) => RunAsync(async () =>
+    {
+        Notice = await AnnouncementFeed.DeleteAsync(id) ? "Announcement deleted." : null;
+        Errors = Notice is null ? ["The announcement was already deleted."] : [];
+        Items = await AnnouncementFeed.ListAsync();
+    });
+}

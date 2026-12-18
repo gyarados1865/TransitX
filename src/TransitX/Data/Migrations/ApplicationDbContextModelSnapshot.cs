@@ -155,6 +155,56 @@ namespace TransitX.Data.Migrations
                     b.ToTable("AspNetUserTokens", "tracksure");
                 });
 
+            modelBuilder.Entity("TransitX.Models.Announcement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedById")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int?>("RouteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .IsDescending();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("RouteId");
+
+                    b.ToTable("Announcements", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_Announcements_Audience", "\"Audience\" BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("CK_Announcements_Route", "(\"Audience\" = 3) = (\"RouteId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Announcements_Text", "length(btrim(\"Title\")) > 0 AND length(btrim(\"Body\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("TransitX.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -808,6 +858,23 @@ namespace TransitX.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TransitX.Models.Announcement", b =>
+                {
+                    b.HasOne("TransitX.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TransitX.Models.TransportRoute", "Route")
+                        .WithMany()
+                        .HasForeignKey("RouteId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Route");
                 });
 
             modelBuilder.Entity("TransitX.Models.Attendance", b =>

@@ -75,6 +75,8 @@ builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddSingleton(new TransportClock(TimeProvider.System,
     TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["Transport:TimeZone"] ?? "Asia/Karachi")));
 builder.Services.AddScoped<RoleDashboardService>();
+builder.Services.AddScoped<AnnouncementService>();
+builder.Services.AddScoped<AttendanceExport>();
 
 var app = builder.Build();
 
@@ -113,6 +115,7 @@ app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, Sig
 }).RequireAuthorization();
 app.MapAccountEndpoints();
 app.MapNotificationEndpoints();
+app.MapExportEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

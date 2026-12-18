@@ -17,6 +17,7 @@ The initial EF Core migration creates the Identity and transport tables in the `
 | RegistrationRequest | One request per applicant Identity account. It records the requested portal, profile details, submission time, and approval time and reviewer when approved. |
 | ProfilePicture | At most one per user, deleted with the account. Stores the JPEG, PNG or WebP bytes, the detected content type and the upload time. |
 | Notification | Belongs to one user and is deleted with the account. Stores the kind, title, body, an optional portal link, the creation time and the read time. Check constraints limit the kind to account, trip, attendance, route, announcement or security, and the link to a local path that cannot leave the site. Indexes serve the newest-first inbox and the unread count. |
+| Announcement | A title (up to 120 characters) and message (up to 1,000) for everyone, all students, all drivers or one route. A check requires a route exactly when the audience is one route, and non-blank text. Deleted with its route; the author link clears if the administrator account is removed. Indexed newest first. |
 
 Historical trip and attendance references require restrictive deletes. Accounts and transport records with history can be deactivated.
 
