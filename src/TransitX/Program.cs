@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Antiforgery;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TransitX.Authorization;
@@ -39,6 +43,19 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
     options.ValidationInterval = TimeSpan.FromMinutes(2));
 builder.Services.AddAuthorization();
+// Hosts such as Render replace the container's files on every restart, so there (DataProtection:KeyStore=Database)
+// the keys live in the database. Elsewhere they stay in the machine's key store, so a login page can still say
+// "temporarily unavailable" while the database is down. Read when options are built, so test settings apply.
+builder.Services.AddDataProtection().SetApplicationName("TransitX");
+builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(services =>
+    new ConfigureOptions<KeyManagementOptions>(options =>
+    {
+        if (string.Equals(services.GetRequiredService<IConfiguration>()["DataProtection:KeyStore"], "Database", StringComparison.OrdinalIgnoreCase))
+        {
+            options.XmlRepository = new EntityFrameworkCoreXmlRepository<ApplicationDbContext>(
+                services, services.GetRequiredService<ILoggerFactory>());
+        }
+    }));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -114,6 +131,8 @@ app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, Sig
     await signIn.SignOutAsync();
     return Results.LocalRedirect("/login");
 }).RequireAuthorization();
+// For the host's health check: answers without touching the database.
+app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 app.MapAccountEndpoints();
 app.MapNotificationEndpoints();
 app.MapExportEndpoints();

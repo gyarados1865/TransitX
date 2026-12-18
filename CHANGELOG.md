@@ -1,5 +1,11 @@
 # Changelog
 
+## Render deployment
+
+- Added a `Dockerfile` and a Render Blueprint for a free Render web service, with a `/healthz` health check.
+- On the deployed server, sign-in and form keys are kept in the database, so members stay signed in when the server restarts or a new version is deployed.
+- Supabase's public root CA ships with the app, so a deployed server can verify the database's certificate.
+
 ## Illustrated avatars
 
 - Members who would rather not upload a photo pick one of six illustrated avatars (four men and two women) or their initials on My profile. The choice shows in the header, the account menu and the profile card.

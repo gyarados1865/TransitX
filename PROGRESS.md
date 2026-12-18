@@ -160,3 +160,11 @@
 - The `AddAvatarPresets` migration adds a nullable `AvatarKey` to `AspNetUsers`, checked against the six preset keys. The constraint is generated from the avatar catalog, so adding an avatar shows up as a pending model change. It was applied to the development database, and the model check reports no pending changes.
 - `/account/avatar` serves the photo first, then the chosen avatar, then the initials badge, each with its own ETag. Picking an avatar posts to `/account/avatar/preset` with an antiforgery token. Unknown keys are rejected.
 - The avatars are original SVG drawings with a title for screen readers. They wrap as four and three in a narrow panel and sit in one row when there is room. Checked at 1280 and 375 pixels as Ahmed, who was then switched back to his initials.
+
+## Render deployment
+
+- Azure for Students could not be activated, so TransitX deploys to Render from the `Dockerfile` and `render.yaml` Blueprint.
+- The `AddDataProtectionKeys` migration adds the `DataProtectionKeys` table, and the keys are stored there under the application name `TransitX` when `DataProtection:KeyStore` is `Database`, which the Dockerfile sets. Local runs keep the machine's key store, so the sign-in page still reports an unavailable database instead of failing. It was applied to the development database, and the model check reports no pending changes. A test confirms the stored keys are not DPAPI-encrypted, which a Linux host could not read.
+- The published app was run locally in Production with the connection string from an environment variable, the bundled CA and forwarded headers. The health check, pages, static assets and HTTPS-aware redirects worked. Ahmed signed in and opened the route map, and he was still signed in after the server restarted.
+- Ali's account is deactivated in the development database, so his sign-in is refused. It was deactivated outside this work and left unchanged.
+- Docker is not installed on the development machine, so the container itself is first built by Render.

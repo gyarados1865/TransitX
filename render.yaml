@@ -1,0 +1,14 @@
+# Render Blueprint: creates the TransitX web service from the Dockerfile.
+# Render asks for ConnectionStrings__TransitX when the Blueprint is applied; it is never stored in this repository.
+services:
+  - type: web
+    name: transitx
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: ConnectionStrings__TransitX
+        sync: false

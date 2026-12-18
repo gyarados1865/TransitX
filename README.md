@@ -75,6 +75,19 @@ Route maps use [Leaflet](https://leafletjs.com) with [OpenStreetMap](https://www
 
 The public OSRM servers accept only TLS 1.3, which Windows 10 cannot negotiate. On Windows 10 the route editor fetches the road route in the browser, and the server checks the result before saving it. Home pins stay on the server and are visible only to their student. See [Third-party notices](THIRD_PARTY_NOTICES.md) for licences and usage policies.
 
+## Deploy to Render
+
+The repository includes a `Dockerfile` and a Render Blueprint (`render.yaml`) for a free web service in Render's Singapore region. Render builds the container from GitHub on every push to `main`.
+
+1. Sign in at [Render](https://render.com) with GitHub and allow Render to read this repository.
+2. Choose **New** > **Blueprint**, select the repository, and apply `render.yaml`.
+3. When Render asks for `ConnectionStrings__TransitX`, enter the same connection string as in User Secrets, with two changes: `Root Certificate=/app/Certificates/supabase-root-2021-ca.crt`, which is Supabase's public root CA bundled with the app, and `Maximum Pool Size=5`. Render stores the value as a secret. It never goes into the repository.
+4. Wait for the first build and open the `onrender.com` address Render shows.
+
+The container runs in Production with forwarded headers enabled, because Render terminates HTTPS. It listens on the port Render assigns in `PORT`. `/healthz` answers Render's health check without using the database. The Dockerfile sets `DataProtection__KeyStore=Database`, so sign-in and form keys are stored in the `DataProtectionKeys` table and members stay signed in across restarts and redeploys. Local runs keep the keys in the machine's own key store. Apply migrations from a development machine before deploying a version that needs them.
+
+On the free plan the service sleeps after about 15 minutes without visitors, and the next visit takes up to a minute while it starts. Open the site shortly before a demonstration, or choose a paid instance type that does not sleep.
+
 ## Verify the release
 
 Run `dotnet test TransitX.sln` for tests that can run without the development database. Run the full suite against the migrated TransitX development database with the following commands. The integration tests use synthetic records and roll back or clean up their changes.

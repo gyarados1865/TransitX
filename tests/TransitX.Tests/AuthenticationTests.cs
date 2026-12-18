@@ -57,6 +57,33 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     }
 
     [Fact]
+    public async Task HealthCheckAnswersWithoutSigningIn()
+    {
+        using var client = CreateClient();
+        using var response = await client.GetAsync("/healthz");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("ok", await response.Content.ReadAsStringAsync());
+    }
+
+    [DatabaseFact]
+    public async Task SignInKeysAreStoredInTheDatabaseForAnyServer()
+    {
+        // As in the container: rendering a form issues an antiforgery token, which needs a key.
+        await using var host = application.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["DataProtection:KeyStore"] = "Database" })));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Contains("__RequestVerificationToken", await client.GetStringAsync("/login/student"));
+        var repository = host.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>>().Value.XmlRepository;
+        Assert.IsType<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.EntityFrameworkCoreXmlRepository<ApplicationDbContext>>(repository);
+        await using var scope = application.Services.CreateAsyncScope();
+        var keys = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DataProtectionKeys.AsNoTracking()
+            .Select(key => key.Xml).ToListAsync();
+        Assert.NotEmpty(keys);
+        // A key encrypted with Windows DPAPI could not be read by a Linux host such as Render.
+        Assert.All(keys, xml => Assert.DoesNotContain("Dpapi", xml ?? "", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task SignInShowsARecoverableMessageWhenTheDatabaseIsUnavailable()
     {
         await using var host = application.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>

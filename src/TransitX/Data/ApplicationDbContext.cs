@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TransitX.Models;
@@ -5,9 +6,12 @@ using TransitX.Models;
 namespace TransitX.Data;
 
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : IdentityDbContext<ApplicationUser>(options)
+    : IdentityDbContext<ApplicationUser>(options), IDataProtectionKeyContext
 {
     public const string Schema = "tracksure";
+
+    /// <summary>Keys that protect sign-in cookies and form tokens, kept here so they survive restarts and redeploys.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Driver> Drivers => Set<Driver>();

@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.claude/
+.config/
+.dotnet-local/
+.nuget-local/
+supabase/
+tests/
+*.md
+*.docx
+**/secrets.json
+**/*.user
