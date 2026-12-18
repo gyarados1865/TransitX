@@ -1,4 +1,6 @@
 ﻿@inherits LayoutComponentBase
+@using TransitX.Services
+@inject NotificationService NotificationFeed
 
 <AuthorizeView>
     <Authorized>
@@ -41,6 +43,10 @@
                                 <NavLink href="/student/attendance"><Icon Name="attendance" /> Attendance</NavLink>
                                 break;
                         }
+                        <NavLink href="/notifications">
+                            <Icon Name="bell" /> Notifications
+                            <span class="portal-nav-badge" data-notification-count hidden="@(Unread == 0)">@NotificationBell.Count(Unread)</span>
+                        </NavLink>
                     </nav>
                 </details>
                 <div class="sidebar-card" aria-hidden="true">
@@ -57,6 +63,10 @@
                     <span class="portal-label">@roleName portal</span>
                     <div class="portal-profile">
                         <ThemeToggle />
+                        @if (Summary is not null)
+                        {
+                            <NotificationBell Summary="Summary" />
+                        }
                         <details class="account-menu" data-dismissable>
                             <summary class="account-trigger" aria-label="Account menu">
                                 <img class="portal-avatar" src="/account/avatar" alt="" width="38" height="38" />
@@ -110,3 +120,17 @@
     <a href="." class="reload">Reload</a>
     <button class="dismiss" type="button" aria-label="Dismiss error">×</button>
 </div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private NotificationSummary? Summary { get; set; }
+    private int Unread => Summary?.Unread ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is null) return;
+        var user = (await AuthenticationState).User;
+        if (user.Identity?.IsAuthenticated == true) Summary = await NotificationFeed.GetSummaryAsync(user);
+    }
+}

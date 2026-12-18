@@ -74,5 +74,77 @@ public static class AccountEndpoints
         });
     }
 
+    public static void MapNotificationEndpoints(this IEndpointRouteBuilder app)
+    {
+        var notifications = app.MapGroup("/account/notifications").RequireAuthorization();
+
+        // Polled by js/site.js to keep the bell current between page loads.
+        notifications.MapGet("/summary", async (HttpContext context, NotificationService service, TransportClock clock) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var summary = await service.GetSummaryAsync(context.User);
+            var now = clock.Now;
+            return Results.Json(new
+            {
+                unread = summary.Unread,
+                items = summary.Latest.Select(item => new
+                {
+                    id = item.Id,
+                    title = item.Title,
+                    body = item.Body,
+                    kind = item.Kind,
+                    read = item.IsRead,
+                    ago = NotificationService.Ago(item.CreatedAt, now)
+                })
+            });
+        });
+
+        notifications.MapPost("/{id:long}/open", async (long id, HttpContext context, IAntiforgery antiforgery, NotificationService service) =>
+        {
+            if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+            try
+            {
+                return Results.LocalRedirect(await service.OpenAsync(context.User, id) ?? "/notifications");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        });
+
+        notifications.MapPost("/read-all", async (HttpContext context, IAntiforgery antiforgery, NotificationService service) =>
+        {
+            if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+            try
+            {
+                await service.MarkAllReadAsync(context.User);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+
+            var back = context.Request.Form["returnUrl"].ToString();
+            return Results.LocalRedirect(IsLocal(back) ? back : "/notifications");
+        });
+
+        notifications.MapPost("/clear-read", async (HttpContext context, IAntiforgery antiforgery, NotificationService service) =>
+        {
+            if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+            try
+            {
+                await service.ClearReadAsync(context.User);
+                return Results.LocalRedirect("/notifications?cleared=1");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        });
+    }
+
+    private static bool IsLocal(string url) =>
+        url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal);
+
     private static IResult Redirect(string outcome) => Results.LocalRedirect($"/profile?picture={outcome}");
 }

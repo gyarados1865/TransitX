@@ -120,3 +120,12 @@
 - `js/site.js` adds scroll reveals, closes menus on an outside click or Escape, asks for confirmation before signing out, toggles password visibility and collapses the portal menu on narrow windows. Content stays visible without JavaScript and with reduced motion.
 - The portal shell has a dark icon sidebar and a top bar with the theme toggle and an account menu showing the picture, name, email and role. The password change moved from My profile to the new Settings page, which also offers Light, Dark and Match device themes.
 - Verified the Release build with zero warnings and all 59 tests against Supabase. Checked the landing page in both themes at 1280 pixels, the sign-in eye toggle, the account menu, the sign-out confirmation and its cancel action, Settings, My profile, and the dashboard and landing page at 375 pixels without horizontal overflow.
+
+## Notifications
+
+- Added the `Notifications` table and the `MutedNotifications` account column with the `AddNotifications` migration, applied to the Supabase development database. Notifications are created inside the transaction of the change they report.
+- Administrators hear about new signups; new members about approval; drivers about assigned, changed and cancelled trips; route students about new, changed, started, completed and cancelled trips; students about each attendance mark; and every member about a password change.
+- The top bar shows a bell with the unread count and the latest five notices. Opening a notice marks it read and follows its portal link. `/notifications` lists all notices with All and Unread filters, Mark all as read and Clear read with a confirmation. The badge refreshes every 45 seconds while the tab is visible.
+- Settings has switches for trip, attendance, route and announcement notices. Account and security notices always arrive.
+- Every read and update is limited to the signed-in account and checks its security stamp. Links are restricted to local portal paths by the service and by a database constraint.
+- Verified the Release build with zero warnings and all 67 tests against Supabase. In the browser, opened the bell, followed a notice to the attendance page, marked all read, saved and restored a muted kind, and checked the dropdown at 375 pixels.

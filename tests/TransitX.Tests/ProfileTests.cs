@@ -121,6 +121,20 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
             var settings = await client.GetStringAsync("/settings");
             Assert.Contains("data-theme-set=\"system\"", settings);
             Assert.Contains("data-password-toggle", settings);
+            Assert.Contains("name=\"NotificationForm.Trip\"", settings);
+            using var quiet = await client.PostAsync("/settings", new FormUrlEncodedContent(
+            [
+                new("__RequestVerificationToken", token),
+                new("_handler", "settings-notifications"),
+                new("NotificationForm.Attendance", "true"),
+                new("NotificationForm.Route", "true")
+            ]));
+            Assert.Equal(HttpStatusCode.Redirect, quiet.StatusCode);
+            Assert.EndsWith("/settings?saved=notifications", quiet.Headers.Location!.OriginalString);
+            await db.Entry(user).ReloadAsync();
+            Assert.Equal(NotificationMute.Trip | NotificationMute.Announcement, user.MutedNotifications);
+            Assert.Contains("Your notification settings were saved.", await client.GetStringAsync("/settings?saved=notifications"));
+
             using var wrongCurrent = await PostPasswordAsync(client, token, password + "x", newPassword);
             Assert.Equal(HttpStatusCode.OK, wrongCurrent.StatusCode);
             Assert.Contains("The current password is incorrect.", await wrongCurrent.Content.ReadAsStringAsync());
@@ -130,6 +144,10 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
             Assert.EndsWith("/settings?saved=password", changed.Headers.Location!.OriginalString);
             using var stillSignedIn = await client.GetAsync("/profile");
             Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
+            var inbox = await client.GetStringAsync("/notifications");
+            Assert.Contains("Password changed", inbox);
+            Assert.Contains("data-notification-count", inbox);
+            Assert.Contains("\"unread\":1", await client.GetStringAsync("/account/notifications/summary"));
 
             using var freshClient = CreateClient();
             using var oldPassword = await PostLoginAsync(freshClient, email, password, "/login/student");

@@ -61,10 +61,12 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
             }
         }
 
+        var changed = new Dictionary<int, AttendanceStatus>();
         foreach (var mark in marks)
         {
             var record = records.GetValueOrDefault(mark.StudentId);
             if (record?.Status == mark.Status) continue;
+            changed[mark.StudentId] = mark.Status;
             if (record is null)
             {
                 record = new Attendance
@@ -77,6 +79,15 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
             record.Status = mark.Status;
             record.MarkedByUserId = user;
             record.MarkedByDriverId = administrative ? null : trip.DriverId;
+        }
+
+        var studentUsers = await db.Students.Where(student => changed.Keys.Contains(student.Id))
+            .Select(student => new { student.Id, student.UserId }).ToListAsync();
+        foreach (var student in studentUsers)
+        {
+            var status = changed[student.Id];
+            await NotificationService.QueueAsync(db, [student.UserId], NotificationKinds.Attendance, $"Marked {status}",
+                $"You were marked {status.ToString().ToLowerInvariant()} on the {trip.Route} trip on {trip.Date:ddd d MMM}.", "/student/attendance");
         }
 
         await db.SaveChangesAsync();

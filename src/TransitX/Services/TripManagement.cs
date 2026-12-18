@@ -101,6 +101,13 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
         trip.TripDate = input.Date!.Value;
         trip.StartTime = input.Start;
         trip.EndTime = input.End;
+        var driverUser = await db.Drivers.Where(driver => driver.Id == input.DriverId).Select(driver => driver.UserId).SingleAsync();
+        var routeName = await db.Routes.Where(route => route.Id == input.RouteId).Select(route => route.RouteName).SingleAsync();
+        var when = $"{input.Date!.Value:ddd d MMM} from {input.Start:HH\\:mm} to {input.End:HH\\:mm}";
+        await NotificationService.QueueAsync(db, [driverUser], NotificationKinds.Trip,
+            input.Id == 0 ? "New trip assigned" : "Trip details updated", $"{routeName} on {when}.", "/driver/trips");
+        await NotificationService.QueueForRouteStudentsAsync(db, input.RouteId, NotificationKinds.Trip,
+            input.Id == 0 ? "New trip on your route" : "Trip time changed", $"{routeName} runs on {when}.", "/student");
         try
         {
             await db.SaveChangesAsync();
@@ -120,10 +127,21 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
     {
         await access.RequireRoleAsync(PortalRoles.Admin);
         await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var updated = await db.Trips.Where(trip => trip.Id == id &&
             (trip.Status == TripStatus.Scheduled || trip.Status == TripStatus.InProgress))
             .ExecuteUpdateAsync(update => update.SetProperty(trip => trip.Status, TripStatus.Cancelled));
-        return updated == 1 ? [] : ["Only scheduled or ongoing trips can be cancelled."];
+        if (updated != 1) return ["Only scheduled or ongoing trips can be cancelled."];
+
+        var cancelled = await db.Trips.Where(trip => trip.Id == id)
+            .Select(trip => new { trip.RouteId, Route = trip.Route.RouteName, DriverUser = trip.Driver.UserId, trip.TripDate, trip.StartTime })
+            .SingleAsync();
+        var body = $"The {cancelled.Route} trip on {cancelled.TripDate:ddd d MMM} at {cancelled.StartTime:HH\\:mm} was cancelled.";
+        await NotificationService.QueueAsync(db, [cancelled.DriverUser], NotificationKinds.Trip, "Trip cancelled", body, "/driver/trips");
+        await NotificationService.QueueForRouteStudentsAsync(db, cancelled.RouteId, NotificationKinds.Trip, "Trip cancelled", body, "/student");
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return [];
     }
 
     public Task<IReadOnlyList<string>> StartAsync(int id) =>
@@ -155,6 +173,16 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
                     """);
             }
 
+            var moved = await db.Trips.Where(trip => trip.Id == id)
+                .Select(trip => new { Route = trip.Route.RouteName, trip.StartTime }).SingleAsync();
+            var riders = await db.TripStudents.Where(entry => entry.TripId == id).Select(entry => entry.Student.UserId).ToListAsync();
+            await NotificationService.QueueAsync(db, riders, NotificationKinds.Trip,
+                next == TripStatus.InProgress ? "Your bus is on the way" : "Trip completed",
+                next == TripStatus.InProgress
+                    ? $"The {moved.StartTime:HH\\:mm} {moved.Route} trip has started."
+                    : $"The {moved.StartTime:HH\\:mm} {moved.Route} trip has finished.",
+                "/student");
+            await db.SaveChangesAsync();
             await transaction.CommitAsync();
             return [];
         }

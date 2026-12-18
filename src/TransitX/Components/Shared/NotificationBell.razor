@@ -1,0 +1,54 @@
+@using TransitX.Services
+@inject TransportClock Clock
+@inject NavigationManager Navigation
+
+<details class="notification-menu" data-dismissable>
+    <summary class="notification-trigger" aria-label="@Label" title="Notifications">
+        <Icon Name="bell" />
+        <span class="notification-count" data-notification-count hidden="@(Summary.Unread == 0)">@Count(Summary.Unread)</span>
+    </summary>
+    <div class="notification-dropdown">
+        <div class="notification-head">
+            <strong>Notifications</strong>
+            @if (Summary.Unread > 0)
+            {
+                <form method="post" action="/account/notifications/read-all">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                    <button type="submit" class="link-button">Mark all as read</button>
+                </form>
+            }
+        </div>
+        @if (Summary.Latest.Count == 0)
+        {
+            <p class="notification-empty"><Icon Name="bell" Size="22" /> You're all caught up.</p>
+        }
+        else
+        {
+            <form method="post" class="notification-list">
+                <AntiforgeryToken />
+                @foreach (var item in Summary.Latest)
+                {
+                    <button type="submit" formaction="/account/notifications/@item.Id/open" class="notification-item @(item.IsRead ? null : "is-unread")">
+                        <span class="notification-icon notification-icon-@item.Kind"><Icon Name="@NotificationService.IconFor(item.Kind)" Size="18" /></span>
+                        <span class="notification-text">
+                            <strong>@item.Title</strong>
+                            <span>@item.Body</span>
+                            <time datetime="@item.CreatedAt.ToString("O")">@NotificationService.Ago(item.CreatedAt, Clock.Now)</time>
+                        </span>
+                    </button>
+                }
+            </form>
+        }
+        <a class="notification-all" href="/notifications">View all notifications <Icon Name="arrow-right" Size="16" /></a>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public NotificationSummary Summary { get; set; } = null!;
+
+    private string Label => Summary.Unread == 0 ? "Notifications" : $"Notifications, {Summary.Unread} unread";
+    private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+
+    public static string Count(int unread) => unread > 99 ? "99+" : unread.ToString();
+}

@@ -5,6 +5,7 @@
 @using TransitX.Services
 @using TransitX.ViewModels
 @inject ProfileService Profiles
+@inject NotificationService NotificationFeed
 @inject SignInManager<ApplicationUser> SignIn
 @inject NavigationManager Navigation
 
@@ -12,7 +13,7 @@
 
 <main>
     <PageHeader Title="Settings" Description="Choose how TransitX looks and keep your account secure." />
-    <OperationFeedback Notice="@(Saved == "password" ? "Your password was changed." : null)" />
+    <OperationFeedback Notice="@SavedNotice" />
 
     <div class="settings-grid">
         <section class="portal-panel" aria-labelledby="appearance-heading">
@@ -32,6 +33,39 @@
                     Match device
                 </button>
             </div>
+        </section>
+
+        <section class="portal-panel" aria-labelledby="notification-heading">
+            <h2 id="notification-heading"><Icon Name="bell" /> Notifications</h2>
+            <p class="panel-intro">Choose what reaches your bell. Account approvals and security notices always arrive.</p>
+            @if (NotificationForm is null)
+            {
+                <LoadingStatus Message="Loading notification settings" />
+            }
+            else
+            {
+                <EditForm Model="NotificationForm" FormName="settings-notifications" OnSubmit="SaveNotificationsAsync" class="portal-form">
+                    <div class="switch-list">
+                        <label class="switch-row">
+                            <InputCheckbox @bind-Value="NotificationForm!.Trip" class="switch-input" />
+                            <span><strong>Trips</strong><small>New, changed, started and cancelled trips.</small></span>
+                        </label>
+                        <label class="switch-row">
+                            <InputCheckbox @bind-Value="NotificationForm!.Attendance" class="switch-input" />
+                            <span><strong>Attendance</strong><small>When you are marked present or absent.</small></span>
+                        </label>
+                        <label class="switch-row">
+                            <InputCheckbox @bind-Value="NotificationForm!.Route" class="switch-input" />
+                            <span><strong>Route and stops</strong><small>Stop changes, new arrival times and your assigned stop.</small></span>
+                        </label>
+                        <label class="switch-row">
+                            <InputCheckbox @bind-Value="NotificationForm!.Announcement" class="switch-input" />
+                            <span><strong>Announcements</strong><small>Notices from the transport office.</small></span>
+                        </label>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Save notification settings</button>
+                </EditForm>
+            }
         </section>
 
         <section class="portal-panel" aria-labelledby="password-heading">
@@ -63,11 +97,52 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
     [SupplyParameterFromForm(FormName = "settings-password")] private PasswordChangeInput? PasswordForm { get; set; }
+    [SupplyParameterFromForm(FormName = "settings-notifications")] private NotificationChoices? NotificationForm { get; set; }
     [SupplyParameterFromQuery(Name = "saved")] private string? Saved { get; set; }
 
     private IReadOnlyList<string> PasswordErrors { get; set; } = [];
 
-    protected override void OnInitialized() => PasswordForm ??= new();
+    private string? SavedNotice => Saved switch
+    {
+        "password" => "Your password was changed.",
+        "notifications" => "Your notification settings were saved.",
+        _ => null
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        PasswordForm ??= new();
+        if (NotificationForm is null)
+        {
+            var muted = await NotificationFeed.GetMutedAsync((await AuthenticationState).User);
+            NotificationForm = new()
+            {
+                Trip = !muted.HasFlag(NotificationMute.Trip),
+                Attendance = !muted.HasFlag(NotificationMute.Attendance),
+                Route = !muted.HasFlag(NotificationMute.Route),
+                Announcement = !muted.HasFlag(NotificationMute.Announcement)
+            };
+        }
+    }
+
+    private async Task SaveNotificationsAsync()
+    {
+        var form = NotificationForm!;
+        var muted = (form.Trip ? NotificationMute.None : NotificationMute.Trip) |
+            (form.Attendance ? NotificationMute.None : NotificationMute.Attendance) |
+            (form.Route ? NotificationMute.None : NotificationMute.Route) |
+            (form.Announcement ? NotificationMute.None : NotificationMute.Announcement);
+        await NotificationFeed.SetMutedAsync((await AuthenticationState).User, muted);
+        Navigation.NavigateTo("/settings?saved=notifications");
+    }
+
+    private sealed class NotificationChoices
+    {
+        public bool Trip { get; set; }
+        public bool Attendance { get; set; }
+        public bool Route { get; set; }
+        public bool Announcement { get; set; }
+    }
 
     private async Task ChangePasswordAsync()
     {

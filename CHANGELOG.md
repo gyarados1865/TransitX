@@ -1,5 +1,13 @@
 # Changelog
 
+## Notifications
+
+- Added a notification bell with an unread count and the five latest notices, a Notifications sidebar link and a full inbox with All and Unread filters, Mark all as read and a confirmed Clear read.
+- Notified members about signups awaiting review, account approval, trip assignment and changes, trip start, completion and cancellation, attendance marks and password changes.
+- Added notification settings to turn trip, attendance, route and announcement notices on or off.
+- Kept the unread count current while a page stays open.
+- Restyled the initials avatar in ink and amber and refreshed cached copies.
+
 ## Interface redesign
 
 - Redesigned every page in a warm off-white, ink and amber style based on a transport landing page reference, with matching dark colours.

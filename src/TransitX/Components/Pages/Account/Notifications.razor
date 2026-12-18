@@ -1,0 +1,100 @@
+@page "/notifications"
+@attribute [Authorize]
+@using TransitX.Services
+@inject NotificationService NotificationFeed
+@inject TransportClock Clock
+
+<PageTitle>Notifications | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Notifications" Description="Updates about your account, trips, routes and attendance.">
+        <Actions>
+            <div class="heading-actions">
+                <form method="post" action="/account/notifications/read-all">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="/notifications" />
+                    <button type="submit" class="btn btn-outline-secondary"><Icon Name="check" Size="18" /> Mark all as read</button>
+                </form>
+                <form method="post" action="/account/notifications/clear-read" data-confirm="clear-dialog">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-outline-secondary">Clear read</button>
+                </form>
+            </div>
+        </Actions>
+    </PageHeader>
+    <OperationFeedback Notice="@(Cleared ? "Read notifications were cleared." : null)" />
+
+    <nav class="segmented" aria-label="Filter notifications">
+        <a href="/notifications" aria-current="@(UnreadOnly ? null : "page")">All</a>
+        <a href="/notifications?filter=unread" aria-current="@(UnreadOnly ? "page" : null)">Unread</a>
+    </nav>
+
+    @if (Feed is null)
+    {
+        <LoadingStatus Message="Loading notifications" />
+    }
+    else if (Feed.Items.Count == 0)
+    {
+        <EmptyState Message="@(UnreadOnly ? "You have no unread notifications." : "You have no notifications yet.")" />
+    }
+    else
+    {
+        <form method="post" class="notification-feed">
+            <AntiforgeryToken />
+            @foreach (var item in Feed.Items)
+            {
+                <article class="notification-row @(item.IsRead ? null : "is-unread")">
+                    <span class="notification-icon notification-icon-@item.Kind"><Icon Name="@NotificationService.IconFor(item.Kind)" /></span>
+                    <div class="notification-text">
+                        <strong>@item.Title</strong>
+                        <span>@item.Body</span>
+                        <time datetime="@item.CreatedAt.ToString("O")">@NotificationService.Ago(item.CreatedAt, Clock.Now)</time>
+                    </div>
+                    <button type="submit" formaction="/account/notifications/@item.Id/open" class="btn btn-sm btn-outline-secondary">
+                        @(item.Link is null ? "Mark read" : "Open")
+                    </button>
+                </article>
+            }
+        </form>
+        @if (Feed.PageCount > 1)
+        {
+            <nav class="portal-pagination" aria-label="Notification pages">
+                @if (Feed.Page > 1)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" href="@PageLink(Feed.Page - 1)">Previous</a>
+                }
+                <span>Page @Feed.Page of @Feed.PageCount</span>
+                @if (Feed.Page < Feed.PageCount)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" href="@PageLink(Feed.Page + 1)">Next</a>
+                }
+            </nav>
+        }
+    }
+
+    <dialog id="clear-dialog" class="confirm-dialog" aria-labelledby="clear-title">
+        <span class="confirm-icon"><Icon Name="bell" Size="26" /></span>
+        <h2 id="clear-title">Clear read notifications?</h2>
+        <p>Read notifications are deleted. Unread ones stay in your inbox.</p>
+        <div class="confirm-actions">
+            <button type="button" class="btn btn-outline-secondary" data-dialog-cancel>Keep them</button>
+            <button type="button" class="btn btn-danger" data-dialog-accept>Clear</button>
+        </div>
+    </dialog>
+</main>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? RequestedPage { get; set; }
+    [SupplyParameterFromQuery(Name = "cleared")] private string? ClearedFlag { get; set; }
+
+    private TablePage<NotificationItem>? Feed { get; set; }
+    private bool UnreadOnly => Filter == "unread";
+    private bool Cleared => ClearedFlag == "1";
+
+    protected override async Task OnInitializedAsync() =>
+        Feed = await NotificationFeed.ListAsync((await AuthenticationState).User, UnreadOnly, RequestedPage ?? 1);
+
+    private string PageLink(int page) => UnreadOnly ? $"/notifications?filter=unread&page={page}" : $"/notifications?page={page}";
+}

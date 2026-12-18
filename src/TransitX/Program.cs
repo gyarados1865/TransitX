@@ -55,6 +55,7 @@ builder.Services.AddScoped<PortalAccess>();
 builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddScoped<StudentManagement>();
 builder.Services.AddScoped<DriverManagement>();
@@ -103,6 +104,7 @@ app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, Sig
     return Results.LocalRedirect("/login");
 }).RequireAuthorization();
 app.MapAccountEndpoints();
+app.MapNotificationEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

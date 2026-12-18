@@ -52,6 +52,9 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
                 Department = isStudent ? input.Department!.Trim() : null,
                 Semester = isStudent ? input.Semester : null
             });
+            var roleName = role.ToLowerInvariant();
+            await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Account,
+                $"New {roleName} signup", $"{user.FullName} applied for a {roleName} account.", "/admin/registrations");
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             return [];
@@ -133,6 +136,12 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
                     request.Department!, request.Semester!.Value, routeId);
             }
 
+            var isDriver = request.Role == PortalRoles.Driver;
+            await NotificationService.QueueAsync(db, [request.UserId], NotificationKinds.Account, "Welcome to TransitX",
+                isDriver
+                    ? "Your driver account was approved. Your assigned trips appear in the Driver portal."
+                    : "Your student account was approved. Pin your home on My route to get your nearest stop.",
+                isDriver ? "/driver" : "/student");
             request.ApprovedAt = DateTimeOffset.UtcNow;
             request.ApprovedByUserId = reviewer;
             await db.SaveChangesAsync();

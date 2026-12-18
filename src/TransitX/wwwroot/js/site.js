@@ -125,6 +125,34 @@
         });
     });
 
+    // Keep unread counts current while a portal page stays open. Polls only while the tab is visible.
+    const refreshNotifications = async () => {
+        const counters = document.querySelectorAll("[data-notification-count]");
+        if (counters.length === 0 || document.hidden) return;
+        try {
+            const response = await fetch("/account/notifications/summary", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+            if (!response.ok) return;
+            const { unread } = await response.json();
+            const label = unread > 99 ? "99+" : String(unread);
+            counters.forEach((counter) => {
+                const changed = counter.textContent !== label;
+                counter.textContent = label;
+                counter.hidden = unread === 0;
+                if (changed && unread > 0) {
+                    counter.style.animation = "none";
+                    void counter.offsetWidth;
+                    counter.style.animation = "";
+                }
+            });
+            const trigger = document.querySelector(".notification-trigger");
+            trigger?.setAttribute("aria-label", unread === 0 ? "Notifications" : `Notifications, ${unread} unread`);
+        } catch {
+            // Offline or signed out: keep the last known count.
+        }
+    };
+    setInterval(refreshNotifications, 45000);
+    document.addEventListener("visibilitychange", refreshNotifications);
+
     // The public header gains a shadow once the page scrolls.
     const markScroll = () => root.classList.toggle("is-scrolled", scrollY > 8);
     addEventListener("scroll", markScroll, { passive: true });

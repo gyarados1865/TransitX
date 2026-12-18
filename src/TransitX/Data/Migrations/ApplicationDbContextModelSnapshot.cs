@@ -188,6 +188,9 @@ namespace TransitX.Data.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("MutedNotifications")
+                        .HasColumnType("integer");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -224,7 +227,10 @@ namespace TransitX.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
-                    b.ToTable("AspNetUsers", "tracksure");
+                    b.ToTable("AspNetUsers", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_MutedNotifications", "\"MutedNotifications\" BETWEEN 0 AND 15");
+                        });
                 });
 
             modelBuilder.Entity("TransitX.Models.Attendance", b =>
@@ -348,6 +354,60 @@ namespace TransitX.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Drivers", "tracksure");
+                });
+
+            modelBuilder.Entity("TransitX.Models.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_Notifications_Unread")
+                        .HasFilter("\"ReadAt\" IS NULL");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("Notifications", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_Notifications_Kind", "\"Kind\" IN ('account', 'trip', 'attendance', 'route', 'announcement', 'security')");
+
+                            t.HasCheckConstraint("CK_Notifications_Link", "\"Link\" IS NULL OR (\"Link\" LIKE '/%' AND \"Link\" NOT LIKE '//%' AND \"Link\" NOT LIKE '/\\\\%')");
+                        });
                 });
 
             modelBuilder.Entity("TransitX.Models.ProfilePicture", b =>
@@ -747,6 +807,15 @@ namespace TransitX.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TransitX.Models.Notification", b =>
+                {
+                    b.HasOne("TransitX.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TransitX.Models.ProfilePicture", b =>
