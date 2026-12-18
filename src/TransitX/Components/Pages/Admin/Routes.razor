@@ -134,7 +134,14 @@
     private RouteDetailsInput? NewRoute { get; set; }
     private IReadOnlyList<DriverChoice> Drivers { get; set; } = [];
 
-    protected override Task OnInitializedAsync() => LoadAsync(1);
+    /// <summary>A route to open in the editor straight away, as in links from notifications.</summary>
+    [SupplyParameterFromQuery(Name = "route")] public int? RouteQuery { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        if (RouteQuery is > 0) Viewing = RouteQuery;
+        return LoadAsync(1);
+    }
     private Task LoadAsync(int page) => RunAsync(() => ReadPageAsync(page));
     private async Task ReadPageAsync(int page) => Page = await RouteService.ListAsync(Search,
         Enum.TryParse<ApprovalStatus>(ApprovalFilter, out var approval) ? approval : null, page);

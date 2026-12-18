@@ -32,6 +32,9 @@ public sealed class RoutingOptions
 
     /// <summary>Time the bus waits at each intermediate stop.</summary>
     public int DwellSeconds { get; set; } = 60;
+
+    /// <summary>A Nominatim server for the stop editor's place search. Leave empty to turn search off.</summary>
+    public string? GeocoderUrl { get; set; } = "https://nominatim.openstreetmap.org";
 }
 
 public readonly record struct GeoPoint(double Latitude, double Longitude);

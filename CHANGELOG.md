@@ -1,5 +1,11 @@
 # Changelog
 
+## Place search on the stop map
+
+- The office's stop editor has a **Find a place** search. Type a place, road, area, market or landmark and choose one of the matches inside the service area. The map moves there and a new stop starts at that point, already named after the place and its address.
+- Clicking the map to add a stop also looks up the address of that point and fills in the stop's name and landmark, which the office can change before adding it. The address is saved with the stop's latitude and longitude.
+- `/admin/routes?route=ID` opens that route's editor directly.
+
 ## Office plans routes
 
 - The transport office plans every route again. **New route** on the Routes page names it and picks its driver, then the map editor adds, moves, renames, removes and reorders stops. **Find best order** arranges them into the shortest run that ends at Air University. The office puts the route in service, takes it out of service or deletes it.

@@ -220,3 +220,9 @@
 - The `RemoveDriverHome` migration drops `Drivers.HomeLatitude`, `Drivers.HomeLongitude` and their check. It is applied after the new code is live, because the code it replaces still reads the columns.
 - The route workflow, map and admin page tests now cover the office creating, editing, ordering and assigning routes, and drivers, other drivers and students being refused edits. The ordering tests cover runs without a start. All 121 tests passed. In the browser, Ahmed's My route showed his route read-only, with no home pin and no console errors.
 
+## Place search on the stop map
+
+- `NominatimPlaceSearch` (behind `IPlaceSearch`) asks OpenStreetMap's Nominatim, the provider the maps and road routes already use, for places inside the service-area box and for the address of a clicked point. Requests run at most once a second, are cached and are never sent as someone types. When Nominatim fails, the office is told to click the map instead. `PlaceFinder` allows only administrators, so the app cannot be used as an open geocoding proxy. `Routing:GeocoderUrl` sets the server, and leaving it empty turns search off.
+- `RouteStopEditor` gains the search form and result list, moves the map to the chosen place, and pre-fills new stops from search results or from the clicked point's address. The Routes page opens the editor from `?route=`.
+- New tests cover parsing, the service-area filter, duplicate results, caching, failure, the off switch, query checks and admin-only access, plus the editor link rendering the search. A one-off run against the live Nominatim found F-10 Markaz with its address and named a clicked point on Jinnah Avenue. That check is not kept as a test, because tests never call outside services.
+

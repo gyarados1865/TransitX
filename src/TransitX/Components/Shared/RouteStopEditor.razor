@@ -3,6 +3,7 @@
 @using TransitX.Services
 @inject RouteMapService Maps
 @inject RouteManagement Routes
+@inject PlaceFinder Places
 
 @* A route on the map. The transport office plans it here; its driver sees the same page without the editing tools. *@
 <section class="portal-panel route-editor" aria-labelledby="route-editor-heading-@RouteId">
@@ -129,6 +130,39 @@
             }
         </div>
 
+        @if (Map.CanEdit)
+        {
+            <form class="place-search" role="search" aria-label="Search for a place to add as a stop" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <label for="place-search-@RouteId">Find a place</label>
+                <div class="place-search-row">
+                    <input id="place-search-@RouteId" class="form-control" type="search" maxlength="@PlaceFinder.MaxQueryLength" autocomplete="off"
+                           placeholder="A place, road, area, market or landmark" @bind="Query" />
+                    <button class="btn btn-outline-primary" type="submit" disabled="@(Busy || Searching)">
+                        <Icon Name="map" Size="16" /> @(Searching ? "Searching…" : "Search")
+                    </button>
+                </div>
+                @if (SearchError is not null)
+                {
+                    <p class="place-search-note" role="status">@SearchError</p>
+                }
+                else if (Results is { Count: 0 })
+                {
+                    <p class="place-search-note" role="status">No places found within @Map.CampusName's service area. Try another name, or click the map.</p>
+                }
+                else if (Results is { } results)
+                {
+                    <ul class="place-results" aria-label="Matching places">
+                        @foreach (var place in results)
+                        {
+                            <li><button type="button" class="place-result" @onclick="() => ChoosePlaceAsync(place)" disabled="@Busy">
+                                <strong>@place.Name</strong><span>@place.Address</span></button></li>
+                        }
+                    </ul>
+                    <p class="place-search-note">Choose a place to put a new stop there. Search by OpenStreetMap Nominatim.</p>
+                }
+            </form>
+        }
+
         <div class="route-editor-grid">
             <RouteMap @ref="mapView" Map="Map" Mode="@(Map.CanEdit ? "edit" : "view")" Pending="Pending" SelectedStopId="PlacingStopId ?? EditingId"
                       Label="@(Map.CanEdit ? $"Map of {Map.Name}. Click to add a stop." : $"Map of {Map.Name}")" DescribedBy="@($"route-editor-help-{RouteId}")"
@@ -141,6 +175,10 @@
                         <DataAnnotationsValidator />
                         <fieldset disabled="@Busy">
                             <h3>New stop @(Map.Stops.Count + 1)</h3>
+                            @if (LookingUp)
+                            {
+                                <p class="place-search-note" role="status">Looking up the address…</p>
+                            }
                             <label for="new-stop-name-@RouteId">Stop name</label>
                             <InputText id="@($"new-stop-name-{RouteId}")" @bind-Value="NewStop.Name" placeholder="For example, Faizabad Interchange" />
                             <ValidationMessage For="() => NewStop.Name" />
@@ -275,6 +313,11 @@
     private int? EditingId => Editing?.Id;
     private int? PlacingStopId { get; set; }
     private RouteDetailsInput? Details { get; set; }
+    private string? Query { get; set; }
+    private IReadOnlyList<PlaceMatch>? Results { get; set; }
+    private string? SearchError { get; set; }
+    private bool Searching { get; set; }
+    private bool LookingUp { get; set; }
     private IReadOnlyList<DriverChoice> Drivers { get; set; } = [];
 
     private int loadedRouteId;
@@ -307,8 +350,58 @@
         }
 
         Editing = null;
-        if (Pending is null) NewStop = new();
+        Results = null;
+        NewStop = new();
         Pending = point;
+        await DescribePendingAsync(point);
+    }
+
+    /// <summary>Names a clicked point from its address, unless the office has started typing or clicked somewhere else.</summary>
+    private async Task DescribePendingAsync(MapPoint point)
+    {
+        LookingUp = true;
+        try
+        {
+            var place = await Places.DescribeAsync(point.Latitude, point.Longitude);
+            if (place is null || Pending != point) return;
+            if (string.IsNullOrWhiteSpace(NewStop.Name)) NewStop.Name = place.Name;
+            if (string.IsNullOrWhiteSpace(NewStop.Location)) NewStop.Location = place.Address;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Only the office edits routes; the map is read-only for everyone else.
+        }
+        finally
+        {
+            if (Pending == point) LookingUp = false;
+        }
+    }
+
+    private Task SearchAsync() => RunAsync(async () =>
+    {
+        Searching = true;
+        try
+        {
+            SearchError = null;
+            var result = await Places.SearchAsync(Query);
+            SearchError = result.Error;
+            Results = result.Error is null ? result.Places : null;
+        }
+        finally
+        {
+            Searching = false;
+        }
+    });
+
+    /// <summary>Moves the map to a place found by search and starts a new stop there, named after the place.</summary>
+    private async Task ChoosePlaceAsync(PlaceMatch place)
+    {
+        Editing = null;
+        PlacingStopId = null;
+        Results = null;
+        Pending = new MapPoint(place.Latitude, place.Longitude);
+        NewStop = new StopDraft { Name = place.Name, Location = place.Address };
+        if (mapView is not null) await mapView.FocusAsync(Pending);
     }
 
     private Task OnStopDraggedAsync(RouteMap.StopPoint moved) =>

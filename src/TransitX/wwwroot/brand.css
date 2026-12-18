@@ -1527,3 +1527,13 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .home-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; font-size: .88rem; }
 .home-picker-actions [data-home-status].is-error { color: var(--bs-danger, #dc3545); }
 .stop-list-tools { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; margin-bottom: .75rem; font-size: .85rem; }
+.place-search { margin-bottom: .9rem; }
+.place-search > label { display: block; font-weight: 600; margin-bottom: .35rem; }
+.place-search-row { display: flex; gap: .5rem; }
+.place-search-row .form-control { flex: 1; min-width: 0; }
+.place-search-note { margin: .45rem 0 0; font-size: .85rem; color: var(--tx-muted-ink); }
+.place-results { list-style: none; margin: .5rem 0 0; padding: 0; border: 1px solid var(--tx-input-line); border-radius: .75rem; overflow: hidden; max-height: 16rem; overflow-y: auto; }
+.place-results li + li { border-top: 1px solid var(--tx-input-line); }
+.place-result { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; padding: .55rem .8rem; border: 0; background: transparent; color: inherit; text-align: left; }
+.place-result:hover, .place-result:focus-visible { background: var(--tx-surface-hover); }
+.place-result span { font-size: .82rem; color: var(--tx-muted-ink); }

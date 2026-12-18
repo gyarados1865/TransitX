@@ -96,9 +96,19 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
             Assert.Contains("Waiting for approval", page);
             Assert.Contains(">Plan stops</button>", page);
             Assert.Contains(">Put in service</button>", page);
+
+            // A link with the route opens its editor, with the place search and the route's details.
+            db.RouteStops.Add(new RouteStop { RouteId = route.Id, StopName = $"Editor stop {token}", StopOrder = 1, Latitude = 33.69, Longitude = 73.02 });
+            await db.SaveChangesAsync();
+            var editor = await admin.Client.GetStringAsync($"/admin/routes?route={route.Id}");
+            Assert.Contains("Find a place", editor);
+            Assert.Contains("A place, road, area, market or landmark", editor);
+            Assert.Contains("Route details and driver", editor);
+            Assert.Contains($"Editor stop {token}", editor);
         }
         finally
         {
+            await db.RouteStops.Where(record => record.RouteId == route.Id).ExecuteDeleteAsync();
             await db.Routes.Where(record => record.Id == route.Id).ExecuteDeleteAsync();
         }
     }

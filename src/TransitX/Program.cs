@@ -81,6 +81,13 @@ builder.Services.AddHttpClient<IRouteDirections, RoadDirections>(client =>
     client.Timeout = TimeSpan.FromSeconds(8);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("TransitX/1.0 (campus transport portal)");
 });
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IPlaceSearch, NominatimPlaceSearch>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TransitX/1.0 (campus transport portal)");
+});
+builder.Services.AddScoped<PlaceFinder>();
 builder.Services.AddScoped<RouteMapService>();
 builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddScoped<StudentManagement>();
