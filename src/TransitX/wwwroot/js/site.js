@@ -28,6 +28,15 @@
             if (narrow.matches) menu.open = false;
         });
 
+        // Section tabs scroll sideways on narrow screens; bring the current one into view.
+        document.querySelectorAll(".role-tabs:not([data-centered])").forEach(tabs => {
+            tabs.setAttribute("data-centered", "");
+            const active = tabs.querySelector(".active");
+            if (active && tabs.scrollWidth > tabs.clientWidth) {
+                tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+            }
+        });
+
         if (!observer || reducedMotion.matches) {
             root.classList.remove("js-reveal");
             return;

@@ -77,6 +77,11 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
             Assert.Contains("id=\"logout-dialog\"", page);
             Assert.Contains("Profile Test Member", page);
             Assert.Contains("href=\"/profile\"", page);
+            Assert.DoesNotContain("class=\"role-tabs\"", page);
+            var trips = await client.GetStringAsync("/student/trips");
+            Assert.Contains("class=\"role-tabs\"", trips);
+            Assert.Matches("""<a [^>]*class="role-tab active"[^>]*href="/student/trips"[^>]*>|<a [^>]*href="/student/trips"[^>]*class="role-tab active"[^>]*>""", trips);
+            Assert.Contains("Your student profile is unavailable", trips);
             var token = HiddenInput(page, "__RequestVerificationToken");
 
             using var initials = await client.GetAsync("/account/avatar");

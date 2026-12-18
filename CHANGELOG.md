@@ -1,5 +1,12 @@
 # Changelog
 
+## Portal tabs, trips and riders
+
+- Student and driver pages share a tab bar under the top bar: Overview, My route, Trips and Attendance for students; Overview, My route, Trips and Riders for drivers. On narrow screens it scrolls sideways with the current tab in view.
+- Added a student Trips page with upcoming runs on the student's route, including the bus and driver, and the last 30 days of finished or cancelled trips with the student's own attendance mark.
+- Added a driver Riders page that groups the students on the assigned route by boarding stop, with each stop's morning pickup time. It shows names, registration numbers and departments only, never home locations or contact details.
+- Stop names in the route editor no longer truncate, and walking distances just under a kilometre read as 1.0 km.
+
 ## Route maps and calculated times
 
 - Added Leaflet maps with OpenStreetMap tiles. Administrators, and drivers on their assigned route, add stops by clicking the map, drag pins to move them and reorder them in a list.

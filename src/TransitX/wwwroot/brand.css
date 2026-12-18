@@ -1212,6 +1212,89 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .js-reveal [data-reveal]:not(.is-visible) { animation: reveal-fallback .01s 4s forwards; }
 .js-reveal [data-reveal].is-visible { opacity: 1; transform: none; }
 
+/* ---------- Portal section tabs ---------- */
+.role-tabs {
+    position: relative;
+    display: flex;
+    gap: .35rem;
+    margin: 0 0 1.25rem;
+    padding: .3rem;
+    overflow-x: auto;
+    border: 1px solid var(--portal-line);
+    border-radius: 1rem;
+    background: var(--tx-surface);
+    box-shadow: var(--tx-shadow-soft);
+    scrollbar-width: none;
+}
+.role-tabs::-webkit-scrollbar { display: none; }
+/* The end padding of a scrolling flex row is not scrollable in every browser; this keeps the last tab clear of the edge. */
+.role-tabs::after { content: ""; flex: 0 0 1px; }
+.role-tab {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: .45rem;
+    padding: .55rem 1rem;
+    border-radius: .75rem;
+    color: var(--portal-muted);
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color .18s, color .18s, transform .18s;
+}
+.role-tab:hover { color: var(--portal-ink); background: var(--tx-surface-hover); }
+.role-tab:active { transform: scale(.97); }
+.role-tab.active { color: var(--tx-on-amber); background: var(--tx-amber); box-shadow: 0 6px 16px -8px rgba(246, 166, 9, .8); }
+.role-tab.active svg { animation: tab-pop .35s ease; }
+@keyframes tab-pop { 40% { transform: scale(1.25) rotate(-6deg); } }
+
+/* ---------- Student trips ---------- */
+.trip-timeline { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.trip-timeline-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    padding: .8rem;
+    border: 1px solid var(--portal-line);
+    border-radius: 1rem;
+    background: var(--tx-surface);
+    transition: border-color .15s, transform .15s;
+}
+.trip-timeline-item:hover { border-color: var(--tx-accent-line); transform: translateX(3px); }
+.trip-timeline-item.is-live { border-color: var(--tx-amber); box-shadow: 0 0 0 3px var(--tx-accent-soft); }
+.trip-date {
+    display: grid;
+    justify-items: center;
+    min-width: 3.6rem;
+    padding: .45rem .5rem;
+    border-radius: .8rem;
+    color: #f6a609;
+    background: #14151d;
+    line-height: 1.1;
+}
+.trip-date span { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.trip-date strong { font-size: 1.35rem; }
+.trip-body { display: grid; gap: .35rem; min-width: 0; }
+.trip-times { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.trip-times strong { font-size: 1.05rem; }
+.trip-meta { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 0; }
+.trip-meta div { display: flex; gap: .4rem; align-items: center; }
+.trip-meta dt { display: inline-flex; gap: .3rem; align-items: center; color: var(--portal-muted); font-size: .82rem; font-weight: 500; }
+.trip-meta dd { margin: 0; font-size: .9rem; font-weight: 600; }
+.stacked-panels { display: grid; gap: 1.25rem; }
+
+/* ---------- Driver riders ---------- */
+.rider-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; align-items: start; }
+.rider-group header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; }
+.rider-group h2 { margin: 0; font-size: 1.05rem; }
+.rider-group header p { margin: .1rem 0 0; color: var(--portal-muted); font-size: .82rem; }
+.rider-group-unassigned { border-style: dashed; }
+.stop-dot-muted { color: var(--portal-muted); background: var(--tx-surface-2); }
+.rider-list { display: grid; gap: .45rem; margin: .9rem 0 0; padding: .9rem 0 0; border-top: 1px solid var(--portal-line); list-style: none; }
+.rider-list li { display: grid; }
+.rider-list span { color: var(--portal-muted); font-size: .82rem; }
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }

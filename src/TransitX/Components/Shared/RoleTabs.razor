@@ -1,0 +1,49 @@
+@inject NavigationManager Navigation
+
+@* Section tabs for the student and driver portals, shown above each of their pages. *@
+@if (Tabs is { } tabs && Visible)
+{
+    <nav class="role-tabs" aria-label="@($"{(Portal == "driver" ? "Driver" : "Student")} sections")">
+        @foreach (var tab in tabs)
+        {
+            <NavLink class="role-tab" href="@tab.Href" Match="@(tab.Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                <Icon Name="@tab.Icon" Size="16" /> <span>@tab.Label</span>
+            </NavLink>
+        }
+    </nav>
+}
+
+@code {
+    /// <summary>student or driver; other portals show no tabs.</summary>
+    [Parameter, EditorRequired] public string Portal { get; set; } = "";
+
+    private static readonly Tab[] StudentTabs =
+    [
+        new("/student", "Overview", "dashboard", Exact: true),
+        new("/student/route", "My route", "map"),
+        new("/student/trips", "Trips", "trips"),
+        new("/student/attendance", "Attendance", "attendance")
+    ];
+
+    private static readonly Tab[] DriverTabs =
+    [
+        new("/driver", "Overview", "dashboard", Exact: true),
+        new("/driver/route", "My route", "map"),
+        new("/driver/trips", "Trips", "trips"),
+        new("/driver/riders", "Riders", "users")
+    ];
+
+    private Tab[]? Tabs => Portal switch { "student" => StudentTabs, "driver" => DriverTabs, _ => null };
+
+    // Only on the portal's own pages, not on shared pages such as the profile.
+    private bool Visible
+    {
+        get
+        {
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+            return path == "/" + Portal || path.StartsWith($"/{Portal}/", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private sealed record Tab(string Href, string Label, string Icon, bool Exact = false);
+}

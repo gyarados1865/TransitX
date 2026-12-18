@@ -38,10 +38,12 @@
                                 <NavLink href="/driver" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
                                 <NavLink href="/driver/route"><Icon Name="map" /> My route</NavLink>
                                 <NavLink href="/driver/trips"><Icon Name="trips" /> Assigned trips</NavLink>
+                                <NavLink href="/driver/riders"><Icon Name="users" /> Riders</NavLink>
                                 break;
                             default:
                                 <NavLink href="/student" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
                                 <NavLink href="/student/route"><Icon Name="map" /> My route</NavLink>
+                                <NavLink href="/student/trips"><Icon Name="trips" /> Trips</NavLink>
                                 <NavLink href="/student/attendance"><Icon Name="attendance" /> Attendance</NavLink>
                                 break;
                         }
@@ -98,6 +100,7 @@
                     </div>
                 </header>
                 <div id="main-content" class="portal-content" tabindex="-1">
+                    <RoleTabs Portal="@portal" />
                     @Body
                 </div>
             </div>

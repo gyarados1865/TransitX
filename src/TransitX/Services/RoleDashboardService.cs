@@ -41,6 +41,51 @@ public sealed class RoleDashboardService(
         return new(profile, stops, schedules, trips, history);
     }
 
+    /// <summary>Upcoming runs on the student's route and their recent results, with the student's own attendance mark.</summary>
+    public async Task<StudentTripsData?> GetStudentTripsAsync()
+    {
+        var user = await access.RequireRoleAsync(PortalRoles.Student);
+        await using var db = await contexts.CreateDbContextAsync();
+        var student = await db.Students.AsNoTracking().Where(student => student.UserId == user)
+            .Select(student => new { student.Id, student.RouteId, student.Route.RouteName }).SingleOrDefaultAsync();
+        if (student is null) return null;
+
+        var today = DateOnly.FromDateTime(clock.Now.DateTime);
+        var since = today.AddDays(-30);
+        var routeTrips = db.Trips.AsNoTracking().Where(trip => trip.RouteId == student.RouteId);
+        var upcoming = await TripManagement.ProjectRows(routeTrips
+                .Where(trip => trip.Status == TripStatus.InProgress || (trip.Status == TripStatus.Scheduled && trip.TripDate >= today))
+                .OrderBy(trip => trip.TripDate).ThenBy(trip => trip.StartTime).ThenBy(trip => trip.Id))
+            .Take(20).ToListAsync();
+        var recent = await TripManagement.ProjectRows(routeTrips
+                .Where(trip => (trip.Status == TripStatus.Completed || trip.Status == TripStatus.Cancelled) && trip.TripDate >= since)
+                .OrderByDescending(trip => trip.TripDate).ThenByDescending(trip => trip.StartTime).ThenByDescending(trip => trip.Id))
+            .Take(20).ToListAsync();
+        var tripIds = recent.Select(trip => trip.Id).ToList();
+        var marks = await db.Attendance.AsNoTracking().Where(mark => mark.StudentId == student.Id && tripIds.Contains(mark.TripId))
+            .ToDictionaryAsync(mark => mark.TripId, mark => mark.Status);
+        return new(student.RouteName, upcoming,
+            [.. recent.Select(trip => new StudentTripResult(trip, marks.GetValueOrDefault(trip.Id, AttendanceStatus.Unmarked)))]);
+    }
+
+    /// <summary>
+    /// Students riding the driver's assigned route, with the stop each boards at. Home locations and contact details stay private.
+    /// </summary>
+    public async Task<DriverRidersData?> GetDriverRidersAsync()
+    {
+        var user = await access.RequireRoleAsync(PortalRoles.Driver);
+        await using var db = await contexts.CreateDbContextAsync();
+        var driver = await db.Drivers.AsNoTracking().Where(driver => driver.UserId == user && driver.IsActive)
+            .Select(driver => new { driver.RouteId }).SingleOrDefaultAsync();
+        if (driver is null) return null;
+        if (driver.RouteId is not int routeId) return new(null, []);
+        var riders = await db.Students.AsNoTracking().Where(student => student.RouteId == routeId && student.User.IsActive)
+            .OrderBy(student => student.User.FullName).ThenBy(student => student.Id)
+            .Select(student => new RiderRow(student.User.FullName, student.RegistrationNumber, student.Department, student.Semester, student.StopId))
+            .ToListAsync();
+        return new(routeId, riders);
+    }
+
     private async Task<DashboardTrips> GetTripsAsync(IQueryable<Trip> trips)
     {
         var now = clock.Now.DateTime;
@@ -66,5 +111,9 @@ public sealed record StudentProfile(string Name, string Registration, string Ema
     int Semester, int RouteId, string Route, string Start, string End, bool ActiveRoute);
 public sealed record StudentStop(int Order, string Name, string? Location);
 public sealed record StudentSchedule(TimeOnly Departure, TimeOnly Arrival, OperatingDays Days);
+public sealed record StudentTripsData(string Route, IReadOnlyList<TripRow> Upcoming, IReadOnlyList<StudentTripResult> Recent);
+public sealed record StudentTripResult(TripRow Trip, AttendanceStatus Mark);
+public sealed record RiderRow(string Name, string Registration, string Department, int Semester, int? StopId);
+public sealed record DriverRidersData(int? RouteId, IReadOnlyList<RiderRow> Riders);
 public sealed record StudentDashboardData(StudentProfile Profile, IReadOnlyList<StudentStop> Stops,
     IReadOnlyList<StudentSchedule> Schedules, DashboardTrips Trips, StudentAttendanceReport Attendance);

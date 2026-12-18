@@ -43,7 +43,11 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     [InlineData("/driver/trips/1/attendance")]
     [InlineData("/student/attendance")]
     [InlineData("/driver")]
+    [InlineData("/driver/route")]
+    [InlineData("/driver/riders")]
     [InlineData("/student")]
+    [InlineData("/student/route")]
+    [InlineData("/student/trips")]
     public async Task AnonymousVisitorsAreChallenged(string path)
     {
         using var client = CreateClient();

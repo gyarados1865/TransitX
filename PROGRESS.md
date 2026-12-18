@@ -139,3 +139,10 @@
 - The public OSRM servers accept only TLS 1.3, which the Windows 10 TLS stack used by .NET cannot negotiate, so road routing failed on this laptop. The editor now asks the browser for the route in that case. The server accepts the browser's answer only if it matches the current stops, has one leg per stop, road distances between 0.5 and 5 times the straight line, bus speeds between 0.8 and 40 m/s, and a line that stays within 90 km of campus. Verified in the browser: Ahmed's two stops follow the roads (10.1 km, 20 minutes; morning 07:15 → 07:26 → 07:35, return 14:30 → 14:38 → 14:50), and Ali's home pin assigned F-10 Markaz.
 - The student dashboard has a compact route map. The editor's stop list puts its buttons on a second row, so long names fit beside the map.
 - Fixed a test that tracked entities its cleanup deleted directly, and removed the test routes and accounts that its failed cleanup had left in the development database.
+
+## Portal tabs, trips and riders
+
+- `RoleTabs` renders in the portal layout for student and driver pages only, so shared pages such as the profile have no tabs. `site.js` scrolls the active tab into view on narrow screens.
+- `RoleDashboardService.GetStudentTripsAsync` lists up to 20 upcoming and 20 recent trips on the student's route, joined to the student's own attendance. `GetDriverRidersAsync` lists active students on the driver's assigned route with their stop.
+- Tests cover role checks, the attendance join, rider grouping, the tab markup on student pages and its absence on the profile page, and anonymous redirects for the new pages.
+- Demo data in the development database: bus TX-101 with an upcoming trip on Mon 21 Dec and a completed trip on Thu 17 Dec on Main Campus Shuttle (Ali marked Present), and Ahmed assigned to the route with stops F-10 Markaz and F-8 Markaz.

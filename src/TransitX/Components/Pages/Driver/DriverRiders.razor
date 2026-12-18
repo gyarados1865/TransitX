@@ -1,0 +1,100 @@
+@page "/driver/riders"
+@attribute [Authorize(Roles = PortalRoles.Driver)]
+@inherits ManagementPage
+@using TransitX.Services
+@inject RoleDashboardService DashboardService
+@inject RouteMapService Maps
+
+<PageTitle>Riders | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="Riders" Description="Students on your route, grouped by the stop where they board on the morning run." />
+    <OperationFeedback Errors="Errors" />
+    @if (Data is null && Busy)
+    {
+        <LoadingStatus Message="Loading your riders…" />
+    }
+    else if (Data is null && Errors.Count == 0)
+    {
+        <EmptyState Message="Your driver profile is unavailable. Contact the transport office for access." />
+    }
+    else if (Data is { RouteId: null })
+    {
+        <section class="portal-panel empty-feature">
+            <Icon Name="users" Size="36" />
+            <h2>No route assigned yet</h2>
+            <p>The transport office assigns your route. Your riders appear here once it does.</p>
+        </section>
+    }
+    else if (Data is not null && Map is not null)
+    {
+        <div class="route-summary rider-summary">
+            <span><Icon Name="route" Size="18" /> <strong>@Map.Name</strong></span>
+            <span><Icon Name="users" Size="18" /> <strong>@Data.Riders.Count</strong> @(Data.Riders.Count == 1 ? "rider" : "riders")</span>
+            <span><Icon Name="pin" Size="18" /> <strong>@Map.Stops.Count</strong> @(Map.Stops.Count == 1 ? "stop" : "stops")</span>
+        </div>
+        @if (Data.Riders.Count == 0)
+        {
+            <EmptyState Message="No students ride this route yet." />
+        }
+        <div class="rider-groups">
+            @foreach (var stop in Map.Stops)
+            {
+                var riders = Data.Riders.Where(rider => rider.StopId == stop.Id).ToList();
+                <section class="portal-panel rider-group" aria-labelledby="@($"rider-stop-{stop.Id}")">
+                    <header>
+                        <span class="stop-dot">@stop.Position</span>
+                        <div>
+                            <h2 id="rider-stop-@stop.Id">@stop.Name</h2>
+                            <p>@(stop.Time is TimeOnly time ? $"Morning pickup {time:HH\\:mm}" : "Pickup time appears once every stop is on the map")@(stop.Location is null ? null : $" · {stop.Location}")</p>
+                        </div>
+                        <span class="record-status @(riders.Count > 0 ? "status-info" : "status-muted")">@riders.Count</span>
+                    </header>
+                    @if (riders.Count > 0)
+                    {
+                        <ul class="rider-list">
+                            @foreach (var rider in riders)
+                            {
+                                <li><strong>@rider.Name</strong><span>@rider.Registration · @rider.Department, semester @rider.Semester</span></li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+            @{
+                var stopIds = Map.Stops.Select(stop => stop.Id).ToHashSet();
+                var unassigned = Data.Riders.Where(rider => rider.StopId is not int id || !stopIds.Contains(id)).ToList();
+            }
+            @if (unassigned.Count > 0)
+            {
+                <section class="portal-panel rider-group rider-group-unassigned" aria-labelledby="rider-stop-none">
+                    <header>
+                        <span class="stop-dot stop-dot-muted">?</span>
+                        <div>
+                            <h2 id="rider-stop-none">No stop yet</h2>
+                            <p>These students have not pinned their home, so no stop is assigned.</p>
+                        </div>
+                        <span class="record-status status-muted">@unassigned.Count</span>
+                    </header>
+                    <ul class="rider-list">
+                        @foreach (var rider in unassigned)
+                        {
+                            <li><strong>@rider.Name</strong><span>@rider.Registration · @rider.Department, semester @rider.Semester</span></li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+    }
+</main>
+
+@code {
+    private DriverRidersData? Data { get; set; }
+    private RouteMapData? Map { get; set; }
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Data = await DashboardService.GetDriverRidersAsync();
+        if (Data?.RouteId is not null) Map = await Maps.GetDriverRouteAsync();
+    });
+}

@@ -39,7 +39,8 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             }));
             var driver = await db.Drivers.AsNoTracking().Include(item => item.User).SingleAsync(item => item.User.Email == driverEmail);
             var student = await db.Students.AsNoTracking().Include(item => item.User).SingleAsync(item => item.User.Email == studentEmail);
-            db.RouteStops.Add(new RouteStop { RouteId = route.Id, StopName = "Campus gate", StopOrder = 1 });
+            var gate = new RouteStop { RouteId = route.Id, StopName = "Campus gate", StopOrder = 1 };
+            db.RouteStops.Add(gate);
             db.Schedules.Add(new Schedule
             {
                 RouteId = route.Id, DepartureTime = new(8, 0), ExpectedArrivalTime = new(9, 0), OperatingDays = OperatingDays.Monday
@@ -58,6 +59,8 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             Assert.NotNull(driverView);
             Assert.Equal(trip.Id, driverView.Trips.Upcoming?.Id);
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => forDriver.GetStudentAsync());
+            Assert.Null((await forDriver.GetDriverRidersAsync())?.RouteId);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => forDriver.GetStudentTripsAsync());
 
             var studentAccess = await session.AccessForAsync(student.User);
             var forStudent = new RoleDashboardService(studentAccess, session.Contexts, clock, new AttendanceService(studentAccess, session.Contexts));
@@ -69,12 +72,45 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             Assert.Equal(trip.Id, studentView.Trips.Upcoming?.Id);
             Assert.Null(studentView.Attendance.Rate);
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => forStudent.GetDriverAsync());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => forStudent.GetDriverRidersAsync());
+            var trips = await forStudent.GetStudentTripsAsync();
+            Assert.NotNull(trips);
+            Assert.Equal(route.RouteName, trips.Route);
+            Assert.Equal(trip.Id, Assert.Single(trips.Upcoming).Id);
+            Assert.Empty(trips.Recent);
+
             await db.Trips.Where(item => item.Id == trip.Id).ExecuteUpdateAsync(
                 update => update.SetProperty(item => item.Status, TripStatus.Completed));
             Assert.Equal(trip.Id, (await forStudent.GetStudentAsync())?.Trips.Recent?.Id);
+            trips = await forStudent.GetStudentTripsAsync();
+            Assert.Empty(trips!.Upcoming);
+            Assert.Equal(AttendanceStatus.Unmarked, Assert.Single(trips.Recent).Mark);
+            // A separate context, so the cleanup's direct deletes never meet a tracked copy.
+            await using (var direct = await session.Contexts.CreateDbContextAsync())
+            {
+                direct.TripStudents.Add(new TripStudent { TripId = trip.Id, StudentId = student.Id });
+                direct.Attendance.Add(new Attendance
+                {
+                    StudentId = student.Id, TripId = trip.Id, AttendanceDate = trip.TripDate, Status = AttendanceStatus.Present,
+                    MarkedByDriverId = driver.Id, MarkedByUserId = driver.UserId
+                });
+                await direct.SaveChangesAsync();
+            }
+
+            Assert.Equal(AttendanceStatus.Present, Assert.Single((await forStudent.GetStudentTripsAsync())!.Recent).Mark);
+
+            // Riders are grouped by the stop each student boards at, without home locations or contact details.
+            await db.Drivers.Where(item => item.Id == driver.Id).ExecuteUpdateAsync(update => update.SetProperty(item => item.RouteId, route.Id));
+            await db.Students.Where(item => item.Id == student.Id).ExecuteUpdateAsync(update => update.SetProperty(item => item.StopId, gate.Id));
+            var riders = await forDriver.GetDriverRidersAsync();
+            Assert.Equal(route.Id, riders?.RouteId);
+            var rider = Assert.Single(riders!.Riders);
+            Assert.Equal(("Dashboard test student", token.ToUpperInvariant(), gate.Id), (rider.Name, rider.Registration, rider.StopId));
         }
         finally
         {
+            await db.Attendance.Where(mark => mark.Trip.RouteId == route.Id).ExecuteDeleteAsync();
+            await db.TripStudents.Where(rider => rider.Trip.RouteId == route.Id).ExecuteDeleteAsync();
             await db.Trips.Where(trip => trip.RouteId == route.Id).ExecuteDeleteAsync();
             await db.RouteStops.Where(stop => stop.RouteId == route.Id).ExecuteDeleteAsync();
             await db.Schedules.Where(schedule => schedule.RouteId == route.Id).ExecuteDeleteAsync();
