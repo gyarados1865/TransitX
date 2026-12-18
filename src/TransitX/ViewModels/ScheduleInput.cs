@@ -3,16 +3,6 @@ using TransitX.Models;
 
 namespace TransitX.ViewModels;
 
-public sealed class RouteInput
-{
-    public int Id { get; init; }
-    [Required, StringLength(100)] public string Name { get; set; } = "";
-    [Required, StringLength(120)] public string Start { get; set; } = "";
-    [Required, StringLength(120)] public string End { get; set; } = "";
-    [StringLength(400)] public string? Description { get; set; }
-    public bool IsActive { get; set; } = true;
-}
-
 public sealed class ScheduleInput
 {
     public int Id { get; init; }

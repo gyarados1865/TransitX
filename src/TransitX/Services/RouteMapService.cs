@@ -10,7 +10,8 @@ namespace TransitX.Services;
 
 /// <summary>
 /// Route maps: stops placed on the map, the road plan and timetable worked out from them, and each student's private home pin
-/// with the nearest stop it assigns. Administrators edit any route; a driver edits only the route assigned to them.
+/// with the nearest stop it assigns. Each driver plans one route of their own, from their home through the stops to campus,
+/// and submits it to the transport office. Administrators view every route but never edit one.
 /// </summary>
 public sealed class RouteMapService(
     PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts, IRouteDirections directions,
@@ -26,24 +27,156 @@ public sealed class RouteMapService(
     {
         var (userId, role) = await access.RequireAnyRoleAsync(PortalRoles.Admin, PortalRoles.Driver, PortalRoles.Student);
         await using var db = await contexts.CreateDbContextAsync();
-        var canEdit = role == PortalRoles.Admin || (role == PortalRoles.Driver && await DrivesAsync(db, userId, routeId));
-        if (!canEdit && !(role == PortalRoles.Student &&
+        var owns = role == PortalRoles.Driver && await DrivesAsync(db, userId, routeId);
+        if (role != PortalRoles.Admin && !owns && !(role == PortalRoles.Student &&
             await db.Students.AnyAsync(student => student.UserId == userId && student.RouteId == routeId)))
         {
             return null;
         }
 
-        return await ReadAsync(db, routeId, canEdit);
+        return await ReadAsync(db, routeId, owns ? MapViewer.Owner : role == PortalRoles.Admin ? MapViewer.Office : MapViewer.Rider);
     }
 
-    /// <summary>The route assigned to the signed-in driver, or null when the office has not assigned one.</summary>
+    /// <summary>The signed-in driver's own route, or null before they create one.</summary>
     public async Task<RouteMapData?> GetDriverRouteAsync()
     {
         var userId = await access.RequireRoleAsync(PortalRoles.Driver);
         await using var db = await contexts.CreateDbContextAsync();
         var routeId = await db.Drivers.Where(driver => driver.UserId == userId && driver.IsActive)
             .Select(driver => driver.RouteId).SingleOrDefaultAsync();
-        return routeId is int id ? await ReadAsync(db, id, canEdit: true) : null;
+        return routeId is int id ? await ReadAsync(db, id, MapViewer.Owner) : null;
+    }
+
+    /// <summary>The signed-in driver's home pin and bus, shown before and beside their route.</summary>
+    public async Task<DriverSetup> GetDriverSetupAsync()
+    {
+        var userId = await access.RequireRoleAsync(PortalRoles.Driver);
+        await using var db = await contexts.CreateDbContextAsync();
+        return await db.Drivers.AsNoTracking().Where(driver => driver.UserId == userId)
+            .Select(driver => new DriverSetup(driver.RouteId,
+                driver.HomeLatitude == null ? null : new MapPoint(driver.HomeLatitude.Value, driver.HomeLongitude!.Value),
+                driver.Bus == null ? null : driver.Bus.RegistrationNumber, driver.Bus == null ? null : driver.Bus.Status))
+            .SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
+    }
+
+    /// <summary>Starts the signed-in driver's route as a draft they can plan before submitting it.</summary>
+    public async Task<IReadOnlyList<string>> CreateDriverRouteAsync(DriverRouteInput input)
+    {
+        var userId = await access.RequireRoleAsync(PortalRoles.Driver);
+        var errors = InputValidation.GetErrors(input);
+        if (errors.Count > 0) return errors;
+        await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var driver = await db.Drivers.SingleOrDefaultAsync(record => record.UserId == userId && record.IsActive)
+            ?? throw new UnauthorizedAccessException();
+        await TransportLocks.DriverAsync(db, driver.Id);
+        await db.Entry(driver).ReloadAsync();
+        if (driver.RouteId is not null) return ["You already have a route. Plan it on this page."];
+
+        var route = new TransportRoute
+        {
+            RouteName = input.Name.Trim(), StartPoint = input.StartArea.Trim(), EndPoint = Campus.Name,
+            Description = Clean(input.Description), Approval = ApprovalStatus.Draft, IsActive = false
+        };
+        db.Routes.Add(route);
+        await db.SaveChangesAsync();
+        driver.RouteId = route.Id;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return [];
+    }
+
+    /// <summary>Renames the driver's route or changes its description while it can be edited.</summary>
+    public Task<IReadOnlyList<string>> UpdateDriverRouteAsync(int routeId, DriverRouteInput input) => EditAsync(routeId, async db =>
+    {
+        var errors = InputValidation.GetErrors(input);
+        if (errors.Count > 0) return errors;
+        var route = await db.Routes.SingleAsync(record => record.Id == routeId);
+        route.RouteName = input.Name.Trim();
+        route.StartPoint = input.StartArea.Trim();
+        route.Description = Clean(input.Description);
+        return [];
+    });
+
+    /// <summary>
+    /// Saves the signed-in driver's home, where their morning run starts and their evening run ends. When they have a route
+    /// it must be open for editing, because moving the start changes the route the office approves.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> SetDriverHomeAsync(double latitude, double longitude)
+    {
+        var userId = await access.RequireRoleAsync(PortalRoles.Driver);
+        var errors = ValidatePoint(latitude, longitude);
+        if (errors.Count > 0) return errors;
+        await using var db = await contexts.CreateDbContextAsync();
+        var routeId = await db.Drivers.Where(driver => driver.UserId == userId && driver.IsActive)
+            .Select(driver => driver.RouteId).SingleOrDefaultAsync();
+        if (routeId is int id) return await EditAsync(id, edit => SaveHomeAsync(edit));
+
+        await SaveHomeAsync(db);
+        await db.SaveChangesAsync();
+        return [];
+
+        async Task<IReadOnlyList<string>> SaveHomeAsync(ApplicationDbContext target)
+        {
+            var driver = await target.Drivers.SingleAsync(record => record.UserId == userId);
+            driver.HomeLatitude = Round(latitude);
+            driver.HomeLongitude = Round(longitude);
+            return [];
+        }
+    }
+
+    /// <summary>Sends the driver's planned route to the transport office for approval.</summary>
+    public Task<IReadOnlyList<string>> SubmitRouteAsync(int routeId) => EditAsync(routeId, async db =>
+    {
+        var route = await db.Routes.SingleAsync(record => record.Id == routeId);
+        var stops = await db.RouteStops.Where(stop => stop.RouteId == routeId).Select(stop => new { stop.Latitude }).ToListAsync();
+        var driver = await db.Drivers.Where(record => record.RouteId == routeId)
+            .Select(record => new { record.HomeLatitude, record.User.FullName }).SingleAsync();
+        if (driver.HomeLatitude is null) return ["Set your home on the map first. Your morning run starts there."];
+        if (stops.Count == 0) return ["Add at least one stop before submitting the route."];
+        if (stops.Any(stop => stop.Latitude is null)) return ["Place every stop on the map before submitting the route."];
+
+        route.Approval = ApprovalStatus.Pending;
+        route.SubmittedAt = DateTimeOffset.UtcNow;
+        route.ReviewNote = null;
+        route.ReviewedAt = null;
+        await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Route, "Route waiting for approval",
+            $"{driver.FullName} submitted {route.RouteName} with {stops.Count} {(stops.Count == 1 ? "stop" : "stops")}.", "/admin/routes");
+        return [];
+    }, submitting: true);
+
+    /// <summary>
+    /// Opens the driver's route for changes again: a waiting route is withdrawn, and an approved one leaves service until the
+    /// office approves the changes. An approved route with upcoming trips stays as it is.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ReopenRouteAsync(int routeId)
+    {
+        var userId = await access.RequireRoleAsync(PortalRoles.Driver);
+        await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await TransportLocks.RouteAsync(db, routeId);
+        if (!await DrivesAsync(db, userId, routeId)) throw new UnauthorizedAccessException();
+        var route = await db.Routes.SingleAsync(record => record.Id == routeId);
+        if (route.Approval is ApprovalStatus.Draft or ApprovalStatus.Rejected) return [];
+        if (route.Approval == ApprovalStatus.Approved && await db.Trips.AnyAsync(trip => trip.RouteId == routeId &&
+            trip.Approval != ApprovalStatus.Rejected && (trip.Status == TripStatus.Scheduled || trip.Status == TripStatus.InProgress)))
+        {
+            return ["Your route has upcoming trips. Cancel or finish them before changing the route."];
+        }
+
+        var wasApproved = route.Approval == ApprovalStatus.Approved;
+        route.Approval = ApprovalStatus.Draft;
+        route.IsActive = false;
+        route.SubmittedAt = null;
+        if (wasApproved)
+        {
+            await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Route, "Route taken out of service",
+                $"{route.RouteName} is being changed by its driver and will need approval again.", "/admin/routes");
+        }
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return [];
     }
 
     public Task<IReadOnlyList<string>> AddStopAsync(int routeId, StopDraft draft) => EditAsync(routeId, async db =>
@@ -127,10 +260,15 @@ public sealed class RouteMapService(
     /// <summary>The OSRM server a browser may ask when this server cannot reach it, or null when road routing is off.</summary>
     public string? RoadServiceUrl => string.IsNullOrWhiteSpace(routingOptions.Value.OsrmUrl) ? null : routingOptions.Value.OsrmUrl.TrimEnd('/');
 
-    /// <summary>The points a road plan for this map must follow: every stop in order, then campus. Null until all are placed.</summary>
+    /// <summary>
+    /// The points a road plan for this map must follow: the driver's home, every stop in order, then campus. Null until all
+    /// are placed, and for viewers who are not shown the driver's home.
+    /// </summary>
     public static IReadOnlyList<GeoPoint>? RoadPoints(RouteMapData map) =>
-        map.Stops.Count == 0 || map.Stops.Any(stop => !stop.IsPlaced) ? null
-            : [.. map.Stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value)), new(map.Campus.Latitude, map.Campus.Longitude)];
+        map.Stops.Count == 0 || map.Stops.Any(stop => !stop.IsPlaced) || (map.HasStart && map.Start is null) ? null
+            : [.. map.Start is { } start ? [new GeoPoint(start.Latitude, start.Longitude)] : Array.Empty<GeoPoint>(),
+                .. map.Stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value)),
+                new(map.Campus.Latitude, map.Campus.Longitude)];
 
     /// <summary>
     /// Saves a road plan that the editor's browser fetched from OSRM after this server could not. The response is checked
@@ -154,11 +292,7 @@ public sealed class RouteMapService(
         if (!Osrm.IsPlausible(points, plan, CampusPoint, Campus.ServiceRadiusKm)) return [unusable];
         return await EditAsync(routeId, async db =>
         {
-            var stops = await db.RouteStops.AsNoTracking().Where(stop => stop.RouteId == routeId).OrderBy(stop => stop.StopOrder)
-                .Select(stop => new { stop.Latitude, stop.Longitude }).ToListAsync();
-            var current = stops.All(stop => stop.Latitude != null && stop.Longitude != null)
-                ? stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value)).Append(CampusPoint).ToArray()
-                : [];
+            var current = await PlanPointsAsync(db, routeId) ?? [];
             return current.SequenceEqual(points) ? [] : (IReadOnlyList<string>)["The stops changed while the road route was loading. Try again."];
         }, plan);
     }
@@ -170,7 +304,7 @@ public sealed class RouteMapService(
         var student = await db.Students.AsNoTracking().Where(record => record.UserId == userId)
             .Select(record => new { record.RouteId, record.HomeLatitude, record.HomeLongitude, record.StopId }).SingleOrDefaultAsync();
         if (student is null) return null;
-        var map = await ReadAsync(db, student.RouteId, canEdit: false);
+        var map = await ReadAsync(db, student.RouteId, MapViewer.Rider);
         if (map is null) return null;
 
         var home = student.HomeLatitude is double latitude ? new MapPoint(latitude, student.HomeLongitude!.Value) : null;
@@ -241,15 +375,26 @@ public sealed class RouteMapService(
         return rounded < 1000 ? $"{rounded:0} m" : $"{meters / 1000:0.0} km";
     }
 
+    /// <summary>Changes the signed-in driver's own route while it is a draft or was not approved, then plans it again.</summary>
     private async Task<IReadOnlyList<string>> EditAsync(int routeId, Func<ApplicationDbContext, Task<IReadOnlyList<string>>> change,
-        RoutePlan? plan = null)
+        RoutePlan? plan = null, bool submitting = false)
     {
-        var (userId, role) = await access.RequireAnyRoleAsync(PortalRoles.Admin, PortalRoles.Driver);
+        var userId = await access.RequireRoleAsync(PortalRoles.Driver);
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         await TransportLocks.RouteAsync(db, routeId);
-        if (role == PortalRoles.Driver && !await DrivesAsync(db, userId, routeId)) throw new UnauthorizedAccessException();
-        if (!await db.Routes.AnyAsync(route => route.Id == routeId)) return ["The route was not found."];
+        if (!await DrivesAsync(db, userId, routeId)) throw new UnauthorizedAccessException();
+        var approval = await db.Routes.Where(route => route.Id == routeId).Select(route => (ApprovalStatus?)route.Approval).SingleOrDefaultAsync();
+        if (approval is null) return ["The route was not found."];
+        if (approval == ApprovalStatus.Pending)
+        {
+            return [submitting ? "Your route is already waiting for approval." : "Your route is waiting for approval. Withdraw it to make changes."];
+        }
+
+        if (approval == ApprovalStatus.Approved)
+        {
+            return [submitting ? "Your route is already approved." : "Your route is approved and in service. Choose Edit route to change it; the office then approves it again."];
+        }
 
         var errors = await change(db);
         if (errors.Count > 0) return errors;
@@ -260,14 +405,47 @@ public sealed class RouteMapService(
     }
 
     /// <summary>
-    /// Plans the morning direction through every placed stop to campus, or uses a checked plan the caller supplies, then
-    /// updates schedule arrivals and reassigns students.
+    /// The points the morning run passes in order: the driver's home when it is set, every stop, then campus. Null while a
+    /// stop is not on the map or there are no stops.
+    /// </summary>
+    private async Task<GeoPoint[]?> PlanPointsAsync(ApplicationDbContext db, int routeId)
+    {
+        var stops = await db.RouteStops.AsNoTracking().Where(stop => stop.RouteId == routeId).OrderBy(stop => stop.StopOrder)
+            .Select(stop => new { stop.Latitude, stop.Longitude }).ToListAsync();
+        if (stops.Count == 0 || stops.Any(stop => stop.Latitude is null || stop.Longitude is null)) return null;
+        var home = await HomeAsync(db, routeId);
+        return [.. home is { } start ? [start] : Array.Empty<GeoPoint>(),
+            .. stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value)), CampusPoint];
+    }
+
+    private static async Task<GeoPoint?> HomeAsync(ApplicationDbContext db, int routeId)
+    {
+        var home = await db.Drivers.AsNoTracking().Where(driver => driver.RouteId == routeId && driver.HomeLatitude != null)
+            .Select(driver => new { Latitude = driver.HomeLatitude!.Value, Longitude = driver.HomeLongitude!.Value }).FirstOrDefaultAsync();
+        return home is null ? null : new GeoPoint(home.Latitude, home.Longitude);
+    }
+
+    /// <summary>
+    /// The route's leg times while they still match its stops and its driver's home: one leg per stop, plus one from the
+    /// home when it is set. Null when the route needs planning again.
+    /// </summary>
+    internal static async Task<int[]?> CurrentLegsAsync(ApplicationDbContext db, int routeId)
+    {
+        var legs = await db.Routes.Where(route => route.Id == routeId).Select(route => route.LegSeconds).SingleOrDefaultAsync();
+        var stopCount = await db.RouteStops.CountAsync(stop => stop.RouteId == routeId);
+        var hasStart = await HomeAsync(db, routeId) is not null;
+        return legs is { Length: > 0 } && stopCount > 0 && legs.Length == stopCount + (hasStart ? 1 : 0) ? legs : null;
+    }
+
+    /// <summary>
+    /// Plans the morning run from the driver's home through every placed stop to campus, or uses a checked plan the caller
+    /// supplies, then updates schedule arrivals. Students are reassigned only while the route is in service.
     /// </summary>
     private async Task RefreshAsync(ApplicationDbContext db, int routeId, RoutePlan? supplied = null)
     {
         var route = await db.Routes.SingleAsync(record => record.Id == routeId);
-        var stops = await db.RouteStops.Where(stop => stop.RouteId == routeId).OrderBy(stop => stop.StopOrder).ToListAsync();
-        if (stops.Count == 0 || stops.Any(stop => stop.Latitude is null || stop.Longitude is null))
+        var points = await PlanPointsAsync(db, routeId);
+        if (points is null)
         {
             route.PathJson = null;
             route.LegSeconds = null;
@@ -277,7 +455,6 @@ public sealed class RouteMapService(
         }
         else
         {
-            var points = stops.Select(stop => new GeoPoint(stop.Latitude!.Value, stop.Longitude!.Value)).Append(CampusPoint).ToArray();
             var plan = supplied ?? await directions.PlanAsync(points);
             route.PathJson = JsonSerializer.Serialize(plan.Path);
             route.LegSeconds = [.. plan.LegSeconds];
@@ -292,14 +469,14 @@ public sealed class RouteMapService(
         }
 
         await db.SaveChangesAsync();
-        await ReassignStudentsAsync(db, routeId);
+        if (route.IsActive) await ReassignStudentsAsync(db, routeId);
     }
 
     /// <summary>
-    /// Gives each student on the edited route with a home pin the nearest placed stop. Students on other routes keep
-    /// their assignment until they move their own pin, so editing one route never pulls riders off another.
+    /// Gives each student on the route with a home pin the nearest placed stop on a route in service. Students on other
+    /// routes keep their assignment until they move their own pin, so changing one route never pulls riders off another.
     /// </summary>
-    private static async Task ReassignStudentsAsync(ApplicationDbContext db, int routeId)
+    internal static async Task ReassignStudentsAsync(ApplicationDbContext db, int routeId)
     {
         var candidates = await LocatedStopsAsync(db);
         // A consistent order keeps concurrent route edits from locking student rows in opposite orders.
@@ -330,15 +507,20 @@ public sealed class RouteMapService(
     private static StopCandidate? Nearest(IEnumerable<StopCandidate> stops, GeoPoint home) =>
         stops.MinBy(stop => Geo.DistanceMeters(home, stop.Point));
 
-    private async Task<RouteMapData?> ReadAsync(ApplicationDbContext db, int routeId, bool canEdit)
+    private async Task<RouteMapData?> ReadAsync(ApplicationDbContext db, int routeId, MapViewer viewer)
     {
         var route = await db.Routes.AsNoTracking().Where(record => record.Id == routeId)
             .Select(record => new
             {
                 record.Id, record.RouteName, record.IsActive, record.PathJson, record.LegSeconds, record.LegMeters,
-                record.TimingSource, record.TimingUpdatedAt
+                record.TimingSource, record.TimingUpdatedAt, record.Approval, record.ReviewNote, record.StartPoint, record.Description
             }).SingleOrDefaultAsync();
         if (route is null) return null;
+        var driver = await db.Drivers.AsNoTracking().Where(record => record.RouteId == routeId)
+            .Select(record => new { record.User.FullName, record.HomeLatitude, record.HomeLongitude }).FirstOrDefaultAsync();
+        var hasStart = driver?.HomeLatitude is not null;
+        // Riders see the road line but not a pin on the driver's home.
+        var start = hasStart && viewer != MapViewer.Rider ? new MapPoint(driver!.HomeLatitude!.Value, driver.HomeLongitude!.Value) : null;
         var stops = await db.RouteStops.AsNoTracking().Where(stop => stop.RouteId == routeId).OrderBy(stop => stop.StopOrder)
             .Select(stop => new { stop.Id, stop.StopName, stop.LocationDescription, stop.Latitude, stop.Longitude }).ToListAsync();
         var schedules = await db.Schedules.AsNoTracking().Where(schedule => schedule.RouteId == routeId && schedule.IsActive)
@@ -346,8 +528,8 @@ public sealed class RouteMapService(
             .Select(schedule => new { schedule.Id, schedule.Direction, schedule.OperatingDays, schedule.DepartureTime, schedule.ExpectedArrivalTime })
             .ToListAsync();
 
-        // Cached timing only counts while it still matches the stops.
-        var legs = route.LegSeconds is { } seconds && seconds.Length == stops.Count && stops.Count > 0 ? seconds : null;
+        // Cached timing only counts while it still matches the stops and the driver's home.
+        var legs = route.LegSeconds is { } seconds && stops.Count > 0 && seconds.Length == stops.Count + (hasStart ? 1 : 0) ? seconds : null;
         var timetables = schedules.Select(schedule =>
         {
             if (legs is null)
@@ -357,14 +539,21 @@ public sealed class RouteMapService(
             }
 
             var times = RouteTimetable.Build(schedule.DepartureTime, schedule.Direction, legs, DwellSeconds);
-            return new RouteSchedule(schedule.Id, schedule.Direction, schedule.OperatingDays, schedule.DepartureTime, times.Arrival, times.Stops);
+            // With a home start, the first time is the driver's home; riders only need the stops.
+            var stopTimes = hasStart ? times.Stops.Skip(1).ToArray() : times.Stops;
+            return new RouteSchedule(schedule.Id, schedule.Direction, schedule.OperatingDays, schedule.DepartureTime, times.Arrival, stopTimes);
         }).ToList();
         var morning = timetables.FirstOrDefault(schedule => schedule.Direction == TripDirection.ToCampus && schedule.StopTimes.Count > 0);
         var mapStops = stops.Select((stop, index) => new MapStop(stop.Id, index + 1, stop.StopName, stop.LocationDescription,
             stop.Latitude, stop.Longitude, morning?.StopTimes[index])).ToList();
+        var canEdit = viewer == MapViewer.Owner && (route.Approval is ApprovalStatus.Draft or ApprovalStatus.Rejected);
         return new(route.Id, route.RouteName, route.IsActive, Campus.Name, new(Campus.Latitude, Campus.Longitude), mapStops,
             legs is null ? null : route.PathJson, legs, legs is null ? null : route.LegMeters, legs is null ? null : route.TimingSource,
-            route.TimingUpdatedAt, timetables, canEdit, DwellSeconds);
+            route.TimingUpdatedAt, timetables, canEdit, DwellSeconds)
+        {
+            Approval = route.Approval, ReviewNote = route.ReviewNote, HasStart = hasStart, Start = start, Viewer = viewer,
+            DriverName = driver?.FullName, StartArea = route.StartPoint, Description = route.Description
+        };
     }
 
     private static Task<bool> DrivesAsync(ApplicationDbContext db, string userId, int routeId) =>
@@ -419,13 +608,41 @@ public sealed record RouteMapData(int RouteId, string Name, bool IsActive, strin
     IReadOnlyList<MapStop> Stops, string? PathJson, IReadOnlyList<int>? LegSeconds, IReadOnlyList<int>? LegMeters, string? TimingSource,
     DateTimeOffset? TimingUpdatedAt, IReadOnlyList<RouteSchedule> Schedules, bool CanEdit, int DwellSeconds)
 {
+    public ApprovalStatus Approval { get; init; } = ApprovalStatus.Approved;
+    public string? ReviewNote { get; init; }
+
+    /// <summary>Whether the morning run starts at the driver's home; Start is that home, for its driver and the office only.</summary>
+    public bool HasStart { get; init; }
+    public MapPoint? Start { get; init; }
+    public MapViewer Viewer { get; init; } = MapViewer.Rider;
+    public string? DriverName { get; init; }
+    public string? StartArea { get; init; }
+    public string? Description { get; init; }
+
     public bool IsPlanned => LegSeconds is not null;
     public double TotalKilometres => (LegMeters?.Sum() ?? 0) / 1000.0;
 
-    /// <summary>Minutes from the first stop to campus, including stops along the way.</summary>
+    /// <summary>Minutes from the start of the run to campus, including stops along the way.</summary>
     public int TotalMinutes => LegSeconds is null ? 0
         : (int)Math.Round((LegSeconds.Sum() + DwellSeconds * Math.Max(0, LegSeconds.Count - 1)) / 60.0);
 }
 
 public sealed record StudentRouteData(RouteMapData Map, MapPoint? Home, MapStop? Stop, int? WalkMeters);
+
+/// <summary>Who is looking at a route map: its driver, the transport office, or a student who rides it.</summary>
+public enum MapViewer
+{
+    Owner,
+    Office,
+    Rider
+}
+
+public sealed record DriverSetup(int? RouteId, MapPoint? Home, string? Bus, BusStatus? BusStatus);
+
+public sealed class DriverRouteInput
+{
+    [Required(ErrorMessage = "Enter a route name."), StringLength(100)] public string Name { get; set; } = "";
+    [Required(ErrorMessage = "Enter the area your route starts from."), StringLength(120)] public string StartArea { get; set; } = "";
+    [StringLength(400)] public string? Description { get; set; }
+}
 public sealed record HomeResult(IReadOnlyList<string> Errors, string? Notice);

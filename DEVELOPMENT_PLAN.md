@@ -16,6 +16,15 @@ Later post-delivery updates, each built, tested against Supabase, checked in the
 | Portal tabs | Add tabs for students and drivers, a student Trips page and a driver Riders page. | Service and rendering tests. Phone-width check. |
 | Announcements and export | Let administrators publish announcements by audience. Add CSV attendance export for administrators and students. | Audience, notification, CSV-safety and HTTP download tests. |
 
+The requirements update moves planning to drivers and review to the office, delivered in this order:
+
+| Part | Work | Verification |
+| --- | --- | --- |
+| Driver routes (done) | Approval states on routes, schedules and trips. Drivers create one route, set their home and stops, and submit it. The office approves, disapproves or deletes routes and no longer edits them. | Route workflow, timetable and HTTP page tests. Browser check of the driver route. |
+| Driver schedules and trips | Drivers request morning and evening schedules and trips on their approved route with their bus. The office approves, disapproves or deletes them, and only approved trips run. | Approval, overlap and visibility tests. |
+| Office review | Request counts beside the admin menu, deletion of students, drivers and routes without history, view-only attendance with export, and a bus assigned when a driver is approved. | Service and HTTP page tests. |
+| Student home at signup | Students pin their home when they apply, and approval assigns the nearest stop on an approved route. | Signup and approval tests, browser check of the signup map. |
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |

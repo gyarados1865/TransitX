@@ -13,8 +13,12 @@ internal sealed class TripConfiguration :
         {
             table.HasCheckConstraint("CK_Trips_Times", "\"StartTime\" <> \"EndTime\"");
             table.HasCheckConstraint("CK_Trips_Status", "\"Status\" IN ('Scheduled', 'InProgress', 'Completed', 'Cancelled')");
+            TransportConfiguration.Review(table, "Trips", "'Pending', 'Approved', 'Rejected'");
+            // Only an approved trip can run.
+            table.HasCheckConstraint("CK_Trips_RunsWhenApproved", "\"Status\" IN ('Scheduled', 'Cancelled') OR \"Approval\" = 'Approved'");
         });
         trip.Property(entity => entity.Status).HasConversion<string>().HasMaxLength(20);
+        TransportConfiguration.Review(trip);
         trip.HasIndex(entity => new { entity.RouteId, entity.TripDate });
         trip.HasIndex(entity => new { entity.BusId, entity.TripDate });
         trip.HasIndex(entity => new { entity.DriverId, entity.TripDate });

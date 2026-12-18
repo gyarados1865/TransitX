@@ -3,13 +3,21 @@
 @code {
     [Parameter, EditorRequired] public Enum Status { get; set; } = null!;
 
-    private string Label => Status.ToString() == "InProgress" ? "In progress" : Status.ToString();
+    private string Label => Status.ToString() switch
+    {
+        "InProgress" => "In progress",
+        "Rejected" => "Not approved",
+        "Pending" => "Waiting for approval",
+        var name => name
+    };
+
     private string Tone => Status.ToString() switch
     {
-        "Present" or "Active" or "Completed" => "status-good",
-        "InProgress" or "Scheduled" => "status-info",
-        "Maintenance" => "status-warn",
+        "Present" or "Active" or "Completed" or "Approved" => "status-good",
+        "InProgress" or "Scheduled" or "Draft" => "status-info",
+        "Maintenance" or "Pending" => "status-warn",
         "Absent" or "Cancelled" or "Inactive" => "status-muted",
+        "Rejected" => "status-bad",
         _ => ""
     };
 }

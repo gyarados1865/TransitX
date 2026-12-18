@@ -101,6 +101,7 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
         trip.TripDate = input.Date!.Value;
         trip.StartTime = input.Start;
         trip.EndTime = input.End;
+        trip.Approval = ApprovalStatus.Approved;
         var driverUser = await db.Drivers.Where(driver => driver.Id == input.DriverId).Select(driver => driver.UserId).SingleAsync();
         var routeName = await db.Routes.Where(route => route.Id == input.RouteId).Select(route => route.RouteName).SingleAsync();
         var when = $"{input.Date!.Value:ddd d MMM} from {input.Start:HH\\:mm} to {input.End:HH\\:mm}";

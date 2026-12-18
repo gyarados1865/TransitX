@@ -1452,3 +1452,32 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
     .theme-choices { grid-template-columns: minmax(0, 1fr); }
     .entry-footer-meta { text-align: left; }
 }
+
+/* Approvals: drivers submit routes, schedules and trips; the transport office decides. */
+.status-bad { color: var(--tx-danger); background: var(--tx-danger-soft); }
+.approval-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .85rem;
+    margin-bottom: 1rem;
+    padding: .75rem .9rem;
+    border: 1px solid var(--portal-line);
+    border-left: 4px solid var(--tx-info-ink);
+    border-radius: .9rem;
+    background: var(--tx-surface-2);
+}
+.approval-banner p { flex: 1 1 18rem; margin: 0; font-size: .9rem; }
+.approval-pending { border-left-color: var(--tx-warn-ink); }
+.approval-approved { border-left-color: var(--tx-good-ink); }
+.approval-rejected { border-left-color: var(--tx-danger); }
+.approval-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.route-details { margin-bottom: 1rem; }
+.route-details > summary { width: max-content; color: var(--tx-accent-ink, inherit); font-weight: 650; cursor: pointer; }
+.route-details > form { margin-top: .5rem; }
+.stop-dot-home { color: #fff; background: #2f5bea; }
+.stop-item-home { background: var(--tx-surface-2); }
+.stop-item-home.is-unplaced { border-color: #2f5bea; }
+.timetable-home > * { font-weight: 650; }
+.review-note { display: block; margin-top: .15rem; color: var(--portal-muted); font-size: .8rem; font-weight: 400; }
+.review-panel .route-map { min-height: 22rem; }

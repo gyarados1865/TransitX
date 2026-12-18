@@ -17,6 +17,7 @@ public sealed class RegistrationConfiguration : IEntityTypeConfiguration<Registr
             table.HasCheckConstraint("CK_RegistrationRequests_Approval", """
                 ("ApprovedAt" IS NULL) = ("ApprovedByUserId" IS NULL)
                 """);
+            table.HasCheckConstraint("CK_RegistrationRequests_Home", TransportConfiguration.Coordinates("HomeLatitude", "HomeLongitude"));
         });
         request.HasIndex(row => new { row.ApprovedAt, row.SubmittedAt });
         request.HasOne(row => row.User).WithOne().HasForeignKey<RegistrationRequest>(row => row.UserId)

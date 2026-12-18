@@ -1,6 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 namespace TransitX.Models;
 
-public sealed class Schedule
+public sealed class Schedule : IReviewed
 {
     public int Id { get; set; }
     public int RouteId { get; set; }
@@ -10,6 +11,13 @@ public sealed class Schedule
     public OperatingDays OperatingDays { get; set; }
     public bool IsActive { get; set; } = true;
     public TripDirection Direction { get; set; } = TripDirection.ToCampus;
+
+    // Records the office or seed data create are approved; driver submissions always set their status.
+    public ApprovalStatus Approval { get; set; } = ApprovalStatus.Approved;
+    [MaxLength(300)]
+    public string? ReviewNote { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
 }
 
 /// <summary>Morning runs visit the stops in order and end at campus; return runs start at campus and run in reverse.</summary>

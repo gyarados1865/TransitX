@@ -69,14 +69,14 @@ public sealed class ScheduleManagement(
         schedule.ExpectedArrivalTime = input.Arrival;
         schedule.Direction = input.Direction;
         // A planned route sets the arrival from its stops; otherwise the entered arrival stands.
-        var stopCount = await db.RouteStops.CountAsync(stop => stop.RouteId == input.RouteId);
-        if (route.LegSeconds is { Length: > 0 } legs && legs.Length == stopCount)
+        if (await RouteMapService.CurrentLegsAsync(db, input.RouteId) is { } legs)
         {
             var arrival = RouteTimetable.Build(input.Departure, input.Direction, legs, routing.Value.DwellSeconds).Arrival;
             if (arrival != input.Departure) schedule.ExpectedArrivalTime = arrival;
         }
         schedule.OperatingDays = input.Days;
         schedule.IsActive = input.IsActive;
+        schedule.Approval = input.IsActive ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return [];

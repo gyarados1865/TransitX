@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace TransitX.Models;
 
-public sealed class TransportRoute
+public sealed class TransportRoute : IReviewed
 {
     public int Id { get; set; }
 
@@ -19,6 +19,13 @@ public sealed class TransportRoute
     public string? Description { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    // Records the office or seed data create are approved; driver submissions always set their status.
+    public ApprovalStatus Approval { get; set; } = ApprovalStatus.Approved;
+    [MaxLength(300)]
+    public string? ReviewNote { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
     public ICollection<RouteStop> Stops { get; } = new List<RouteStop>();
 
     // Cached road plan for the morning direction: stop 1, stop 2, ... then campus.

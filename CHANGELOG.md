@@ -1,5 +1,12 @@
 # Changelog
 
+## Driver routes with office approval
+
+- Drivers now plan their own route. They name it, set their home on the map and add the stops between home and Air University. TransitX plans the road route from home through the stops to campus and works out every pickup time both ways.
+- Drivers submit the route to the transport office, which approves or disapproves it with an optional reason. Only an approved route is in service and gives students their nearest stop. A driver can withdraw a waiting route, and editing an approved route takes it out of service until it is approved again.
+- The admin Routes page lists every driver route with its driver, stops, riders and approval, opens a read-only map with the driver's home and timetable, and can approve, disapprove or delete a route. Administrators no longer create or edit routes or stops.
+- Students see the road line from the driver's home but never a pin on it.
+
 ## Render deployment
 
 - Added a `Dockerfile` and a Render Blueprint for a free Render web service, with a `/healthz` health check.

@@ -1,0 +1,33 @@
+@using TransitX.Models
+@inject IJSRuntime JavaScript
+
+@* The transport office's decisions on something a driver submitted. Disapproving asks for an optional reason for the driver. *@
+@if (Approval == ApprovalStatus.Pending)
+{
+    <button type="button" class="btn btn-sm btn-primary" disabled="@Disabled" @onclick="() => Approved.InvokeAsync()">Approve</button>
+}
+@if (Approval is ApprovalStatus.Pending || (Approval is ApprovalStatus.Approved && AllowWithdraw))
+{
+    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Disabled" @onclick="DisapproveAsync">Disapprove</button>
+}
+@if (AllowDelete)
+{
+    <ConfirmButton Label="Delete" Prompt="@($"Delete {ItemName}? This cannot be undone.")" Disabled="Disabled" Confirmed="() => Deleted.InvokeAsync()" />
+}
+
+@code {
+    [Parameter, EditorRequired] public ApprovalStatus Approval { get; set; }
+    [Parameter, EditorRequired] public string ItemName { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool AllowWithdraw { get; set; } = true;
+    [Parameter] public bool AllowDelete { get; set; } = true;
+    [Parameter] public EventCallback Approved { get; set; }
+    [Parameter] public EventCallback<string?> Disapproved { get; set; }
+    [Parameter] public EventCallback Deleted { get; set; }
+
+    private async Task DisapproveAsync()
+    {
+        var note = await JavaScript.InvokeAsync<string?>("prompt", $"Disapprove {ItemName}? You can add a reason for the driver.", "");
+        if (note is not null) await Disapproved.InvokeAsync(note);
+    }
+}

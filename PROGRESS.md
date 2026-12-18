@@ -169,3 +169,12 @@
 - Ali's account is deactivated in the development database, so his sign-in is refused. It was deactivated outside this work and left unchanged.
 - Docker is not installed on the development machine, so the container itself is first built by Render.
 - Deployed through the TransitX Blueprint to the Render web service `transitx`, live at https://transitx-xhcr.onrender.com. The first build from `c4e5c72` succeeded. On the live site the health check answers, HTTP redirects to HTTPS, HSTS is sent, pages and assets load, portal redirects keep HTTPS, the login form renders with keys from the database, and a sign-in for an unknown account reaches the database and is refused normally.
+
+## Driver routes with office approval
+
+- Requirements update: drivers create routes, schedules and trips; the office approves, disapproves, deletes and monitors; students give their home at signup. Delivered in parts, each tested and pushed on its own.
+- The `DriverOwnedApprovals` migration adds approvals to routes, schedules and trips, a home pin and a unique bus to drivers, a home pin to signup requests, and limits each route to one driver. Existing records stay approved. Ahmed kept bus TX-101 and Hamza received the other free bus. It was applied to the development database, and the model check reports no pending changes.
+- Rejected trips no longer hold their bus and driver for that time, and only approved trips can start.
+- Route plans start at the driver's home when it is set: one extra leg, stop times after leaving home, and evening runs that end at home. Students on a route that is being changed keep it, and approval gives them their nearest stops again.
+- Tests cover the full driver route workflow, office decisions and notifications, the home start in timetables and browser road plans, riders not seeing the home pin, and the admin Routes page over HTTP. All 105 tests pass. Ahmed's approved route was checked in the browser.
+

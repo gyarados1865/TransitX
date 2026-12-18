@@ -408,6 +408,15 @@ namespace TransitX.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BusId")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -425,15 +434,22 @@ namespace TransitX.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BusId")
+                        .IsUnique();
+
                     b.HasIndex("LicenseNumber")
                         .IsUnique();
 
-                    b.HasIndex("RouteId");
+                    b.HasIndex("RouteId")
+                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Drivers", "tracksure");
+                    b.ToTable("Drivers", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_Drivers_Home", "(\"HomeLatitude\" IS NULL) = (\"HomeLongitude\" IS NULL) AND (\"HomeLatitude\" IS NULL OR (\"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" BETWEEN -180 AND 180))");
+                        });
                 });
 
             modelBuilder.Entity("TransitX.Models.Notification", b =>
@@ -535,6 +551,12 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Identifier")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -567,6 +589,8 @@ namespace TransitX.Data.Migrations
                     b.ToTable("RegistrationRequests", "tracksure", t =>
                         {
                             t.HasCheckConstraint("CK_RegistrationRequests_Approval", "(\"ApprovedAt\" IS NULL) = (\"ApprovedByUserId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_RegistrationRequests_Home", "(\"HomeLatitude\" IS NULL) = (\"HomeLongitude\" IS NULL) AND (\"HomeLatitude\" IS NULL OR (\"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" BETWEEN -180 AND 180))");
 
                             t.HasCheckConstraint("CK_RegistrationRequests_Profile", "(\"Role\" = 'Student' AND \"Department\" IS NOT NULL AND \"Semester\" IS NOT NULL AND \"Semester\" > 0 AND length(\"Identifier\") <= 40)\nOR (\"Role\" = 'Driver' AND \"Department\" IS NULL AND \"Semester\" IS NULL)");
                         });
@@ -622,6 +646,11 @@ namespace TransitX.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<TimeOnly>("DepartureTime")
                         .HasColumnType("time without time zone");
 
@@ -637,15 +666,31 @@ namespace TransitX.Data.Migrations
                     b.Property<int>("OperatingDays")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("RouteId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("Approval");
 
                     b.HasIndex("RouteId");
 
                     b.ToTable("Schedules", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_Schedules_ActiveWhenApproved", "NOT \"IsActive\" OR \"Approval\" = 'Approved'");
+
+                            t.HasCheckConstraint("CK_Schedules_Approval", "\"Approval\" IN ('Pending', 'Approved', 'Rejected')");
+
                             t.HasCheckConstraint("CK_Schedules_Direction", "\"Direction\" IN (0, 1)");
 
                             t.HasCheckConstraint("CK_Schedules_OperatingDays", "\"OperatingDays\" BETWEEN 1 AND 127");
@@ -719,6 +764,11 @@ namespace TransitX.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
@@ -740,6 +790,13 @@ namespace TransitX.Data.Migrations
                     b.Property<string>("PathJson")
                         .HasColumnType("text");
 
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("RouteName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -750,6 +807,9 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("TimingSource")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
@@ -759,8 +819,14 @@ namespace TransitX.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Approval");
+
                     b.ToTable("Routes", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_Routes_ActiveWhenApproved", "NOT \"IsActive\" OR \"Approval\" = 'Approved'");
+
+                            t.HasCheckConstraint("CK_Routes_Approval", "\"Approval\" IN ('Draft', 'Pending', 'Approved', 'Rejected')");
+
                             t.HasCheckConstraint("CK_Routes_Legs", "(\"LegSeconds\" IS NULL) = (\"LegMeters\" IS NULL) AND (\"LegSeconds\" IS NULL OR (cardinality(\"LegSeconds\") = cardinality(\"LegMeters\") AND cardinality(\"LegSeconds\") > 0))");
 
                             t.HasCheckConstraint("CK_Routes_TimingSource", "\"TimingSource\" IS NULL OR \"TimingSource\" IN ('road', 'estimate')");
@@ -775,6 +841,11 @@ namespace TransitX.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<int>("BusId")
                         .HasColumnType("integer");
 
@@ -783,6 +854,13 @@ namespace TransitX.Data.Migrations
 
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("RouteId")
                         .HasColumnType("integer");
@@ -798,10 +876,15 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly>("TripDate")
                         .HasColumnType("date");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Approval");
 
                     b.HasIndex("ScheduleId");
 
@@ -813,6 +896,10 @@ namespace TransitX.Data.Migrations
 
                     b.ToTable("Trips", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_Trips_Approval", "\"Approval\" IN ('Pending', 'Approved', 'Rejected')");
+
+                            t.HasCheckConstraint("CK_Trips_RunsWhenApproved", "\"Status\" IN ('Scheduled', 'Cancelled') OR \"Approval\" = 'Approved'");
+
                             t.HasCheckConstraint("CK_Trips_Status", "\"Status\" IN ('Scheduled', 'InProgress', 'Completed', 'Cancelled')");
 
                             t.HasCheckConstraint("CK_Trips_Times", "\"StartTime\" <> \"EndTime\"");
@@ -944,6 +1031,11 @@ namespace TransitX.Data.Migrations
 
             modelBuilder.Entity("TransitX.Models.Driver", b =>
                 {
+                    b.HasOne("TransitX.Models.Bus", "Bus")
+                        .WithMany()
+                        .HasForeignKey("BusId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TransitX.Models.TransportRoute", "Route")
                         .WithMany()
                         .HasForeignKey("RouteId")
@@ -954,6 +1046,8 @@ namespace TransitX.Data.Migrations
                         .HasForeignKey("TransitX.Models.Driver", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Bus");
 
                     b.Navigation("Route");
 

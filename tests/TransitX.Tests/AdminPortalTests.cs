@@ -1,0 +1,106 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TransitX.Authorization;
+using TransitX.Data;
+using TransitX.Models;
+using Xunit;
+
+namespace TransitX.Tests;
+
+/// <summary>An HTTP client signed in as a temporary administrator, removed again on disposal.</summary>
+internal sealed class SignedInAdmin : IAsyncDisposable
+{
+    private readonly AsyncServiceScope scope;
+    private readonly ApplicationUser user;
+
+    private SignedInAdmin(AsyncServiceScope scope, ApplicationUser user, HttpClient client)
+    {
+        this.scope = scope;
+        this.user = user;
+        Client = client;
+    }
+
+    public HttpClient Client { get; }
+    public string UserId => user.Id;
+
+    public static async Task<SignedInAdmin> CreateAsync(WebApplicationFactory<Program> application)
+    {
+        var scope = application.Services.CreateAsyncScope();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        if (!await roles.RoleExistsAsync(PortalRoles.Admin)) Assert.True((await roles.CreateAsync(new IdentityRole(PortalRoles.Admin))).Succeeded);
+        var email = $"portal-admin-{Guid.NewGuid():N}@example.test";
+        var password = $"Test!{Guid.NewGuid():N}9a";
+        var user = new ApplicationUser { FullName = "Portal Test Admin", Email = email, UserName = email };
+        Assert.True((await users.CreateAsync(user, password)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, PortalRoles.Admin)).Succeeded);
+
+        var client = application.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var form = await client.GetStringAsync("/login/admin");
+        using var login = await client.PostAsync("/login/admin", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", HiddenInput(form, "__RequestVerificationToken")),
+            new("_handler", HiddenInput(form, "_handler")),
+            new("Input.Email", email),
+            new("Input.Password", password)
+        ]));
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        return new SignedInAdmin(scope, user, client);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client.Dispose();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.True((await users.DeleteAsync(user)).Succeeded);
+        await scope.DisposeAsync();
+    }
+
+    private static string HiddenInput(string html, string name)
+    {
+        var input = Regex.Match(html, $"""<input\b[^>]*\bname="{Regex.Escape(name)}"[^>]*>""");
+        Assert.True(input.Success, $"The form field {name} was missing.");
+        var value = Regex.Match(input.Value, @"\bvalue=""([^""]*)""");
+        Assert.True(value.Success, $"The form field {name} had no value.");
+        return WebUtility.HtmlDecode(value.Groups[1].Value);
+    }
+}
+
+[Collection("Portal workflow tests")]
+public sealed class AdminPortalTests(WebApplicationFactory<Program> application) : IClassFixture<WebApplicationFactory<Program>>
+{
+    [DatabaseFact]
+    public async Task TheOfficeReviewsDriverRoutesWithoutEditingThem()
+    {
+        await using var admin = await SignedInAdmin.CreateAsync(application);
+        await using var scope = application.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var token = Guid.NewGuid().ToString("N");
+        var route = new TransportRoute
+        {
+            RouteName = $"Waiting route {token}", StartPoint = "Bahria Town", EndPoint = "Air University",
+            Approval = ApprovalStatus.Pending, IsActive = false, SubmittedAt = DateTimeOffset.UtcNow
+        };
+        db.Routes.Add(route);
+        await db.SaveChangesAsync();
+        try
+        {
+            var page = await admin.Client.GetStringAsync("/admin/routes");
+            Assert.Contains("Driver routes", page);
+            Assert.Contains(route.RouteName, page);
+            Assert.Contains("Waiting for approval", page);
+            Assert.Contains(">Approve</button>", page);
+            Assert.Contains(">Disapprove</button>", page);
+            Assert.DoesNotContain("Add route", page);
+            Assert.DoesNotContain("Manage stops", page);
+        }
+        finally
+        {
+            await db.Routes.Where(record => record.Id == route.Id).ExecuteDeleteAsync();
+        }
+    }
+}

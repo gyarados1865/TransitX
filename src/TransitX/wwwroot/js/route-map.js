@@ -72,8 +72,9 @@ function render(state, data) {
         L.polyline(line, { className: "map-route-casing", weight: 9, interactive: false }).addTo(layer);
         L.polyline(line, { className: "map-route-line", weight: 5, interactive: false }).addTo(layer);
         line.forEach((point) => bounds.push(point));
-    } else if (data.stops.length > 0) {
+    } else if (data.stops.length > 0 || data.start) {
         const line = data.stops.filter((s) => s.latitude != null).map((s) => [s.latitude, s.longitude]);
+        if (data.start) line.unshift([data.start.latitude, data.start.longitude]);
         line.push(campus);
         L.polyline(line, { className: "map-route-draft", weight: 4, dashArray: "8 10", interactive: false }).addTo(layer);
     }
@@ -103,6 +104,14 @@ function render(state, data) {
             marker.on("click", () => dotnet.invokeMethodAsync("StopSelected", stop.id));
         }
         marker.addTo(layer);
+    }
+
+    if (data.start) {
+        const start = [data.start.latitude, data.start.longitude];
+        bounds.push(start);
+        L.marker(start, { icon: homeIcon(), zIndexOffset: 450, title: data.start.label, alt: data.start.label, keyboard: false })
+            .bindPopup(`<strong>${escapeHtml(data.start.label)}</strong><br>${escapeHtml(data.start.note)}`)
+            .addTo(layer);
     }
 
     if (data.home) {

@@ -8,14 +8,31 @@ internal sealed class TransportConfiguration :
     IEntityTypeConfiguration<Bus>, IEntityTypeConfiguration<RouteStop>, IEntityTypeConfiguration<Schedule>,
     IEntityTypeConfiguration<TransportRoute>
 {
-    public void Configure(EntityTypeBuilder<TransportRoute> route) =>
+    public void Configure(EntityTypeBuilder<TransportRoute> route)
+    {
         route.ToTable("Routes", table =>
         {
             table.HasCheckConstraint("CK_Routes_TimingSource", "\"TimingSource\" IS NULL OR \"TimingSource\" IN ('road', 'estimate')");
             table.HasCheckConstraint("CK_Routes_Legs",
                 "(\"LegSeconds\" IS NULL) = (\"LegMeters\" IS NULL) AND (\"LegSeconds\" IS NULL OR " +
                 "(cardinality(\"LegSeconds\") = cardinality(\"LegMeters\") AND cardinality(\"LegSeconds\") > 0))");
+            Review(table, "Routes", "'Draft', 'Pending', 'Approved', 'Rejected'");
         });
+        Review(route);
+    }
+
+    /// <summary>Stores the approval as text, and keeps a record in service only while it is approved.</summary>
+    internal static void Review<T>(TableBuilder<T> table, string name, string allowed) where T : class
+    {
+        table.HasCheckConstraint($"CK_{name}_Approval", $"\"Approval\" IN ({allowed})");
+        if (name != "Trips") table.HasCheckConstraint($"CK_{name}_ActiveWhenApproved", "NOT \"IsActive\" OR \"Approval\" = 'Approved'");
+    }
+
+    internal static void Review<T>(EntityTypeBuilder<T> entity) where T : class, IReviewed
+    {
+        entity.Property(record => record.Approval).HasConversion<string>().HasMaxLength(10);
+        entity.HasIndex(record => record.Approval);
+    }
 
     public void Configure(EntityTypeBuilder<Bus> bus)
     {
@@ -55,7 +72,9 @@ internal sealed class TransportConfiguration :
             table.HasCheckConstraint("CK_Schedules_OperatingDays", "\"OperatingDays\" BETWEEN 1 AND 127");
             table.HasCheckConstraint("CK_Schedules_Times", "\"DepartureTime\" <> \"ExpectedArrivalTime\"");
             table.HasCheckConstraint("CK_Schedules_Direction", "\"Direction\" IN (0, 1)");
+            Review(table, "Schedules", "'Pending', 'Approved', 'Rejected'");
         });
+        Review(schedule);
         schedule.HasOne(entity => entity.Route).WithMany().HasForeignKey(entity => entity.RouteId)
             .OnDelete(DeleteBehavior.Restrict);
     }

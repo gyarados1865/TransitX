@@ -2,51 +2,32 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = PortalRoles.Admin)]
 @inherits ManagementPage
+@using TransitX.Models
 @using TransitX.Services
-@using TransitX.ViewModels
 @inject RouteManagement RouteService
-@inject IJSRuntime JavaScript
 
 <PageTitle>Routes | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Routes" Description="Manage service routes and the order of their stops.">
-        <Actions><button type="button" class="btn btn-primary" @onclick="NewRoute" disabled="@Busy">Add route</button></Actions>
-    </PageHeader>
+    <PageHeader Title="Routes" Description="Drivers plan their routes from home through their stops to campus. Review each one, then approve or disapprove it." />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
-    @if (Editor is not null)
+    @if (Viewing is int routeId)
     {
-        <section class="portal-panel editor-panel">
-            <h2>@(Editor.Id == 0 ? "New route" : "Route details")</h2>
-            <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor">
-                <DataAnnotationsValidator /><ValidationSummary />
-                <fieldset disabled="@Busy">
-                    <div class="editor-grid">
-                        <div><label for="route-name">Route name</label><InputText id="route-name" @bind-Value="Editor.Name" /></div>
-                        <div><label for="route-start">Start point</label><InputText id="route-start" @bind-Value="Editor.Start" /></div>
-                        <div><label for="route-end">End point</label><InputText id="route-end" @bind-Value="Editor.End" /></div>
-                    </div>
-                    <label for="route-description">Description</label><InputTextArea id="route-description" @bind-Value="Editor.Description" />
-                    <div class="form-check mt-3"><InputCheckbox class="form-check-input" id="route-active" @bind-Value="Editor.IsActive" />
-                        <label class="form-check-label" for="route-active">Active route</label></div>
-                    <div class="editor-actions">
-                        <button class="btn btn-primary" type="submit">Save route</button>
-                        <button class="btn btn-outline-secondary" type="button" @onclick="() => Editor = null">Cancel</button>
-                    </div>
-                </fieldset>
-            </EditForm>
-        </section>
-    }
-    @if (SelectedRoute is not null)
-    {
-        <RouteStops @key="SelectedRoute.Id" Route="SelectedRoute" Changed="() => LoadAsync(Page?.Page ?? 1)"
-                    Closed="() => SelectedRoute = null" />
+        <RouteReview @ref="review" @key="routeId" RouteId="routeId" Closed="() => Viewing = null" />
     }
     <section class="portal-panel" aria-labelledby="routes-directory">
-        <h2 id="routes-directory">Route register</h2>
+        <h2 id="routes-directory">Driver routes</h2>
         <form class="filter-bar" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
-            <div><label for="route-search">Route, start or end point</label>
+            <div><label for="route-search">Route, area or driver</label>
                 <input id="route-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
+            <div><label for="route-approval">Approval</label>
+                <select id="route-approval" class="form-select" @bind="ApprovalFilter">
+                    <option value="">All routes</option>
+                    <option value="@ApprovalStatus.Pending">Waiting for approval</option>
+                    <option value="@ApprovalStatus.Approved">Approved</option>
+                    <option value="@ApprovalStatus.Rejected">Not approved</option>
+                    <option value="@ApprovalStatus.Draft">Drafts</option>
+                </select></div>
             <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
         </form>
         @if (Page is null && Busy)
@@ -55,23 +36,35 @@
         }
         else if (Page is { Items.Count: 0 })
         {
-            <EmptyState Message="No routes match the current filters." />
+            <EmptyState Message="No routes match the current filters. Drivers create routes on their My route page." />
         }
         else if (Page is not null)
         {
-            <div class="table-responsive" role="region" tabindex="0" aria-label="Route records">
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Driver routes">
                 <table class="table portal-table">
-                    <thead><tr><th scope="col">Route</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Stops</th>
-                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Route</th><th scope="col">Driver</th><th scope="col">Stops</th><th scope="col">Students</th>
+                        <th scope="col">Submitted</th><th scope="col">Approval</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                         @foreach (var route in Page.Items)
                         {
                             <tr @key="route.Id">
-                                <th scope="row">@route.Name</th><td>@route.Start</td><td>@route.End</td><td>@route.StopCount</td>
-                                <td><span class="record-status @(route.IsActive ? "status-good" : "status-muted")">@(route.IsActive ? "Active" : "Inactive")</span></td>
+                                <th scope="row">@route.Name<span class="review-note">From @route.StartArea</span></th>
+                                <td>@(route.Driver ?? "–")</td>
+                                <td>@route.StopCount</td>
+                                <td>@route.Riders</td>
+                                <td class="table-date">@(route.SubmittedAt?.ToString("dd MMM yyyy") ?? "–")</td>
+                                <td><RecordStatus Status="route.Approval" />
+                                    @if (route.ReviewNote is not null)
+                                    {
+                                        <span class="review-note">@route.ReviewNote</span>
+                                    }
+                                </td>
                                 <td class="table-actions">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(route)" disabled="@Busy">View and edit</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => SelectRoute(route)" disabled="@Busy">Manage stops</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Viewing = route.Id" disabled="@Busy">View</button>
+                                    <ReviewButtons Approval="route.Approval" ItemName="@($"the route {route.Name}")" Disabled="Busy"
+                                                   Approved="() => ApproveAsync(route.Id)"
+                                                   Disapproved="note => DisapproveAsync(route.Id, note)"
+                                                   Deleted="() => DeleteAsync(route.Id)" />
                                 </td>
                             </tr>
                         }
@@ -85,44 +78,37 @@
 
 @code {
     private TablePage<RouteRow>? Page { get; set; }
-    private RouteInput? Editor { get; set; }
-    private RouteRow? SelectedRoute { get; set; }
     private string? Search { get; set; }
-    private bool WasActive { get; set; }
+    private string? ApprovalFilter { get; set; }
+    private int? Viewing { get; set; }
+    private RouteReview? review;
 
     protected override Task OnInitializedAsync() => LoadAsync(1);
     private Task LoadAsync(int page) => RunAsync(() => ReadPageAsync(page));
-    private async Task ReadPageAsync(int page) => Page = await RouteService.ListAsync(Search, page);
-    private void SelectRoute(RouteRow route) => SelectedRoute = route;
+    private async Task ReadPageAsync(int page) => Page = await RouteService.ListAsync(Search,
+        Enum.TryParse<ApprovalStatus>(ApprovalFilter, out var approval) ? approval : null, page);
 
-    private void NewRoute()
+    private Task ApproveAsync(int id) => DecideAsync(id, () => RouteService.ApproveAsync(id), "Route approved and in service.");
+    private Task DisapproveAsync(int id, string? note) =>
+        DecideAsync(id, () => RouteService.DisapproveAsync(id, note), "Route disapproved. The driver was notified.");
+
+    private Task DecideAsync(int id, Func<Task<IReadOnlyList<string>>> decision, string notice) => RunAsync(async () =>
     {
         Notice = null;
-        Errors = [];
-        Editor = new();
-    }
-
-    private void Edit(RouteRow route)
-    {
-        Notice = null;
-        Errors = [];
-        WasActive = route.IsActive;
-        Editor = new()
-        {
-            Id = route.Id, Name = route.Name, Start = route.Start, End = route.End,
-            Description = route.Description, IsActive = route.IsActive
-        };
-    }
-
-    private Task SaveAsync() => RunAsync(async () =>
-    {
-        if (Editor!.Id != 0 && WasActive && !Editor.IsActive &&
-            !await JavaScript.InvokeAsync<bool>("confirm", "Deactivate this route for new assignments?")) return;
-        Errors = await RouteService.SaveAsync(Editor);
+        Errors = await decision();
         if (Errors.Count > 0) return;
-        SelectedRoute = null;
-        Editor = null;
-        Notice = "Route details saved.";
+        Notice = notice;
+        await ReadPageAsync(Page?.Page ?? 1);
+        if (Viewing == id && review is not null) await review.ReloadAsync();
+    });
+
+    private Task DeleteAsync(int id) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await RouteService.DeleteAsync(id);
+        if (Errors.Count > 0) return;
+        Notice = "Route deleted.";
+        if (Viewing == id) Viewing = null;
         await ReadPageAsync(Page?.Page ?? 1);
     });
 }
