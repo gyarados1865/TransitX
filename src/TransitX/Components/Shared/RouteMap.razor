@@ -1,0 +1,145 @@
+@using TransitX.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Needs an interactive page: the map is drawn by js/route-map.js once the circuit connects. *@
+<div class="route-map-frame @Class">
+    <div class="route-map" @ref="element" role="application" aria-label="@Label" aria-describedby="@DescribedBy"></div>
+    @if (failed)
+    {
+        <p class="route-map-error" role="alert">The map could not load. Check your connection and reload the page.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RouteMapData Map { get; set; } = null!;
+
+    /// <summary>view, edit (click to add, drag to move) or pick-home (click to place the home pin).</summary>
+    [Parameter] public string Mode { get; set; } = "view";
+    [Parameter] public MapPoint? Home { get; set; }
+    [Parameter] public MapPoint? AssignedStop { get; set; }
+    [Parameter] public MapPoint? Pending { get; set; }
+    [Parameter] public int? SelectedStopId { get; set; }
+    [Parameter] public string Label { get; set; } = "Route map";
+    [Parameter] public string? DescribedBy { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public EventCallback<MapPoint> MapClicked { get; set; }
+    [Parameter] public EventCallback<StopPoint> StopDragged { get; set; }
+    [Parameter] public EventCallback<int> StopSelected { get; set; }
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<RouteMap>? self;
+    private bool refit;
+    private bool failed;
+
+    /// <summary>Zooms to show the whole route on the next render.</summary>
+    public void Refit() => refit = true;
+
+    public async Task<MapPoint?> LocateAsync()
+    {
+        if (module is null) return null;
+        var position = await module.InvokeAsync<double[]?>("locate");
+        return position is [var latitude, var longitude] ? new MapPoint(latitude, longitude) : null;
+    }
+
+    /// <summary>
+    /// Asks the browser to fetch a road route from OSRM, for when the server cannot reach it. Returns the trimmed response
+    /// for the server to check, or null when the browser could not get one.
+    /// </summary>
+    public async Task<string?> RoadAsync(string serviceUrl, IReadOnlyList<GeoPoint> points)
+    {
+        if (module is null) return null;
+        try
+        {
+            return await module.InvokeAsync<string?>("road", serviceUrl, points.Select(point => new[] { point.Latitude, point.Longitude }));
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+        catch (TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
+    public async Task FocusAsync(MapPoint point)
+    {
+        if (module is not null) await module.InvokeVoidAsync("focus", element, point.Latitude, point.Longitude);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/route-map.js"]);
+                self = DotNetObjectReference.Create(this);
+                await module.InvokeVoidAsync("create", element, Payload(), self, "./" + Assets["lib/leaflet/leaflet.js"]);
+            }
+            else if (module is not null)
+            {
+                await module.InvokeVoidAsync("update", element, Payload());
+            }
+
+            refit = false;
+        }
+        catch (JSException)
+        {
+            failed = true;
+            StateHasChanged();
+        }
+    }
+
+    private object Payload() => new
+    {
+        campus = new { name = Map.CampusName, latitude = Map.Campus.Latitude, longitude = Map.Campus.Longitude },
+        stops = Map.Stops.Select(stop => new
+        {
+            id = stop.Id,
+            order = stop.Position,
+            name = stop.Name,
+            latitude = stop.Latitude,
+            longitude = stop.Longitude,
+            time = stop.Time is TimeOnly time ? $"Morning pickup {time:HH\\:mm}" : null
+        }),
+        path = Map.PathJson,
+        mode = Mode,
+        home = Home is null ? null : new { latitude = Home.Latitude, longitude = Home.Longitude },
+        assignedStop = AssignedStop is null ? null : new { latitude = AssignedStop.Latitude, longitude = AssignedStop.Longitude },
+        pending = Pending is null ? null : new { latitude = Pending.Latitude, longitude = Pending.Longitude },
+        selectedStopId = SelectedStopId,
+        refit
+    };
+
+    [JSInvokable("MapClicked")]
+    public Task OnMapClickedAsync(double latitude, double longitude) => MapClicked.InvokeAsync(new(latitude, longitude));
+
+    [JSInvokable("StopDragged")]
+    public Task OnStopDraggedAsync(int id, double latitude, double longitude) => StopDragged.InvokeAsync(new(id, new(latitude, longitude)));
+
+    [JSInvokable("StopSelected")]
+    public Task OnStopSelectedAsync(int id) => StopSelected.InvokeAsync(id);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("dispose", element);
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser already left; nothing to clean up there.
+        }
+
+        self?.Dispose();
+    }
+
+    public sealed record StopPoint(int Id, MapPoint Point);
+}

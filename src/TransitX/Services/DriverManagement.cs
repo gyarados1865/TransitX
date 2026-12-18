@@ -43,7 +43,8 @@ public sealed class DriverManagement(
                 FullName = driver.User.FullName,
                 Email = driver.User.Email!,
                 Phone = driver.User.PhoneNumber,
-                LicenseNumber = driver.LicenseNumber
+                LicenseNumber = driver.LicenseNumber,
+                RouteId = driver.RouteId ?? 0
             }).SingleOrDefaultAsync();
     }
 
@@ -58,7 +59,19 @@ public sealed class DriverManagement(
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var driver = await db.Drivers.Include(record => record.User).SingleOrDefaultAsync(record => record.Id == input.Id);
         if (driver is null) return ["The driver record could not be found."];
+        if (input.RouteId != 0 && input.RouteId != driver.RouteId && !await db.Routes.AnyAsync(route => route.Id == input.RouteId && route.IsActive))
+        {
+            return ["Choose an active route for the driver."];
+        }
 
+        if (input.RouteId != (driver.RouteId ?? 0) && input.RouteId != 0)
+        {
+            var routeName = await db.Routes.Where(route => route.Id == input.RouteId).Select(route => route.RouteName).SingleAsync();
+            await NotificationService.QueueAsync(db, [driver.UserId], NotificationKinds.Route, "Route assigned",
+                $"You now look after {routeName}. Plan its stops on My route.", "/driver/route");
+        }
+
+        driver.RouteId = input.RouteId == 0 ? null : input.RouteId;
         driver.LicenseNumber = input.LicenseNumber.Trim().ToUpperInvariant();
         driver.User.FullName = input.FullName.Trim();
         driver.User.PhoneNumber = input.Phone;
@@ -76,6 +89,15 @@ public sealed class DriverManagement(
         {
             return ["That license number or email is already in use."];
         }
+    }
+
+    public async Task<IReadOnlyList<RouteChoice>> ListRoutesAsync()
+    {
+        await access.RequireRoleAsync(PortalRoles.Admin);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Routes.AsNoTracking().OrderBy(route => route.RouteName)
+            .Select(route => new RouteChoice(route.Id, route.RouteName, route.IsActive)).ToListAsync();
     }
 
     public async Task<IReadOnlyList<string>> SetActiveAsync(int id, bool active)

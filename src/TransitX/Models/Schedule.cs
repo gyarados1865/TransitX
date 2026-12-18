@@ -9,6 +9,14 @@ public sealed class Schedule
     public TimeOnly ExpectedArrivalTime { get; set; }
     public OperatingDays OperatingDays { get; set; }
     public bool IsActive { get; set; } = true;
+    public TripDirection Direction { get; set; } = TripDirection.ToCampus;
+}
+
+/// <summary>Morning runs visit the stops in order and end at campus; return runs start at campus and run in reverse.</summary>
+public enum TripDirection
+{
+    ToCampus = 0,
+    FromCampus = 1
 }
 
 [Flags]

@@ -1,0 +1,197 @@
+@page "/student/route"
+@attribute [Authorize(Roles = PortalRoles.Student)]
+@rendermode InteractiveServer
+@inherits ManagementPage
+@using TransitX.Models
+@using TransitX.Services
+@inject RouteMapService Maps
+
+<PageTitle>My route | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="My route" Description="Pin your home and TransitX assigns the nearest stop, with pickup and drop-off times." />
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+
+    @if (Data is null)
+    {
+        @if (Busy || Errors.Count == 0)
+        {
+            <LoadingStatus Message="Loading your route…" />
+        }
+    }
+    else
+    {
+        <div class="route-overview">
+            <div class="route-card route-card-stop">
+                <span class="route-card-icon"><Icon Name="pin" /></span>
+                <div>
+                    <small>Your stop</small>
+                    <strong>@(Data.Stop?.Name ?? "Not assigned yet")</strong>
+                    <span>@StopDetail</span>
+                </div>
+            </div>
+            <div class="route-card">
+                <span class="route-card-icon"><Icon Name="clock" /></span>
+                <div>
+                    <small>Next morning pickup</small>
+                    <strong>@(MorningPickup?.ToString("HH:mm") ?? "–")</strong>
+                    <span>@(MorningPickup is null ? "Times appear once your stop is planned" : $"Arrive at {Data.Map.CampusName} by {MorningArrival:HH\\:mm}")</span>
+                </div>
+            </div>
+            <div class="route-card">
+                <span class="route-card-icon"><Icon Name="bus" /></span>
+                <div>
+                    <small>Your route</small>
+                    <strong>@Data.Map.Name</strong>
+                    <span>@(Data.Map.IsPlanned ? $"{Data.Map.Stops.Count} stops · {Data.Map.TotalKilometres:0.0} km · {Data.Map.TotalMinutes} min" : $"{Data.Map.Stops.Count} stops")</span>
+                </div>
+            </div>
+        </div>
+
+        <section class="portal-panel route-home-panel" aria-labelledby="home-heading">
+            <div class="section-actions">
+                <div class="section-intro">
+                    <h2 id="home-heading">Home location</h2>
+                    <p class="panel-intro" id="home-help">
+                        @if (Picking)
+                        {
+                            <text>Click the map where you live, or use your device's location. Then save.</text>
+                        }
+                        else
+                        {
+                            <text>Only you can see your home pin. Drivers and other students see stop names only.</text>
+                        }
+                    </p>
+                </div>
+                <div class="heading-actions">
+                    @if (Picking)
+                    {
+                        <button class="btn btn-outline-secondary" type="button" @onclick="LocateAsync" disabled="@Busy"><Icon Name="pin" Size="18" /> Use my location</button>
+                        <button class="btn btn-primary" type="button" @onclick="SaveHomeAsync" disabled="@(Busy || Pending is null)"><Icon Name="check" Size="18" /> Save home</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="CancelPicking" disabled="@Busy">Cancel</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary" type="button" @onclick="StartPicking" disabled="@Busy">
+                            <Icon Name="home" Size="18" /> @(Data.Home is null ? "Pin my home" : "Move my home pin")
+                        </button>
+                        @if (Data.Home is not null)
+                        {
+                            <ConfirmButton Label="Remove pin" Prompt="Remove your home pin? Your stop assignment is cleared too." Disabled="Busy" Confirmed="ClearHomeAsync" />
+                        }
+                    }
+                </div>
+            </div>
+            <RouteMap @ref="mapView" Map="Data.Map" Mode="@(Picking ? "pick-home" : "view")" Home="@(Picking ? null : Data.Home)"
+                      AssignedStop="AssignedPoint" Pending="Pending" SelectedStopId="Data.Stop?.Id"
+                      Label="Map of your route and home" DescribedBy="home-help" MapClicked="OnMapClicked" />
+            <div class="map-legend" aria-hidden="true">
+                <span><i class="legend-stop"></i> Stops</span>
+                <span><i class="legend-campus"></i> @Data.Map.CampusName</span>
+                <span><i class="legend-home"></i> Your home</span>
+                <span><i class="legend-walk"></i> Walk to your stop</span>
+            </div>
+        </section>
+
+        <section class="portal-panel" aria-labelledby="student-timetable-heading">
+            <h2 id="student-timetable-heading">Timetable</h2>
+            <RouteTimetableView Map="Data.Map" HighlightStopId="Data.Stop?.Id" />
+        </section>
+    }
+</main>
+
+@code {
+    private RouteMap? mapView;
+    private StudentRouteData? Data { get; set; }
+    private bool Picking { get; set; }
+    private MapPoint? Pending { get; set; }
+
+    private MapPoint? AssignedPoint =>
+        Picking || Data?.Stop is not { Latitude: double latitude, Longitude: double longitude } ? null : new(latitude, longitude);
+
+    private int StopIndex => Data?.Stop is { } stop ? Data.Map.Stops.ToList().FindIndex(item => item.Id == stop.Id) : -1;
+
+    private RouteSchedule? FirstMorning => Data?.Map.Schedules.FirstOrDefault(schedule =>
+        schedule.Direction == TripDirection.ToCampus && schedule.StopTimes.Count > 0);
+
+    private TimeOnly? MorningPickup => StopIndex >= 0 && FirstMorning is { } schedule ? schedule.StopTimes[StopIndex] : null;
+    private TimeOnly? MorningArrival => FirstMorning?.Arrival;
+
+    private string StopDetail => Data switch
+    {
+        { Home: null } => "Pin your home to get your nearest stop",
+        { Stop: null } => "No stops are on the map yet",
+        { WalkMeters: int walk } => $"About {RouteMapService.Walk(walk)} from home",
+        _ => ""
+    };
+
+    protected override Task OnInitializedAsync() => RunAsync(LoadAsync);
+
+    private async Task LoadAsync()
+    {
+        Data = await Maps.GetStudentAsync();
+        if (Data is null) Errors = ["Your student profile is unavailable. Contact the transport office."];
+    }
+
+    private void StartPicking()
+    {
+        Notice = null;
+        Picking = true;
+        Pending = Data?.Home;
+    }
+
+    private void CancelPicking()
+    {
+        Picking = false;
+        Pending = null;
+    }
+
+    private void OnMapClicked(MapPoint point)
+    {
+        if (Picking) Pending = point;
+    }
+
+    private async Task LocateAsync()
+    {
+        if (mapView is null) return;
+        MapPoint? position;
+        try
+        {
+            position = await mapView.LocateAsync();
+        }
+        catch (JSException)
+        {
+            position = null;
+        }
+
+        if (position is null)
+        {
+            Errors = ["Your browser did not share a location. Click the map instead."];
+            return;
+        }
+
+        Errors = [];
+        Pending = position;
+        await mapView.FocusAsync(position);
+    }
+
+    private Task SaveHomeAsync() => RunAsync(async () =>
+    {
+        if (Pending is null) return;
+        var result = await Maps.SetHomeAsync(Pending.Latitude, Pending.Longitude);
+        Errors = result.Errors;
+        if (result.Errors.Count > 0) return;
+        Notice = result.Notice;
+        Picking = false;
+        Pending = null;
+        await LoadAsync();
+        mapView?.Refit();
+    });
+
+    private Task ClearHomeAsync() => RunAsync(async () =>
+    {
+        await Maps.ClearHomeAsync();
+        Notice = "Your home pin was removed.";
+        await LoadAsync();
+    });
+}

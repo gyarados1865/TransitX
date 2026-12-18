@@ -1,0 +1,74 @@
+@using TransitX.Models
+@using TransitX.Services
+@inject RouteMapService Maps
+
+@* An interactive island on the static student dashboard: a read-only map of the student's route. *@
+<section class="portal-panel student-map-card" aria-labelledby="student-map-heading">
+    <div class="section-actions">
+        <div class="section-intro">
+            <h2 id="student-map-heading">Route map</h2>
+            <p class="panel-intro">
+                @if (Data is null)
+                {
+                    <text>Loading your route…</text>
+                }
+                else if (Data.Stop is { } stop)
+                {
+                    <text>Your stop is <strong>@stop.Name</strong>@(Pickup is TimeOnly time ? $", morning pickup at {time:HH\\:mm}" : "").</text>
+                }
+                else if (Data.Home is null)
+                {
+                    <text>Pin your home to get the nearest stop assigned automatically.</text>
+                }
+                else
+                {
+                    <text>Your stop will be assigned once stops are placed on the map.</text>
+                }
+            </p>
+        </div>
+        <a class="btn btn-outline-secondary" href="/student/route"><Icon Name="map" Size="18" /> @(Data?.Home is null ? "Pin my home" : "Open My route")</a>
+    </div>
+    @if (Data is not null)
+    {
+        <RouteMap Map="Data.Map" Home="Data.Home" SelectedStopId="Data.Stop?.Id" Class="route-map-compact"
+                  AssignedStop="@(Data.Stop is { Latitude: double latitude, Longitude: double longitude } ? new MapPoint(latitude, longitude) : null)"
+                  Label="@($"Map of {Data.Map.Name} ending at {Data.Map.CampusName}")" />
+    }
+    else if (failed)
+    {
+        <EmptyState Message="The route map is unavailable right now." />
+    }
+    else
+    {
+        <div class="route-map route-map-placeholder" aria-hidden="true"></div>
+    }
+</section>
+
+@code {
+    private StudentRouteData? Data { get; set; }
+    private bool failed;
+
+    private TimeOnly? Pickup
+    {
+        get
+        {
+            if (Data?.Stop is not { } stop) return null;
+            var index = Data.Map.Stops.ToList().FindIndex(item => item.Id == stop.Id);
+            var morning = Data.Map.Schedules.FirstOrDefault(schedule => schedule.Direction == TripDirection.ToCampus && schedule.StopTimes.Count > index);
+            return index >= 0 ? morning?.StopTimes[index] : null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Data = await Maps.GetStudentAsync();
+            failed = Data is null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            failed = true;
+        }
+    }
+}

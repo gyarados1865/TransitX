@@ -91,6 +91,12 @@ public sealed class StudentManagement(
         student.RegistrationNumber = input.RegistrationNumber.Trim().ToUpperInvariant();
         student.Department = input.Department.Trim();
         student.Semester = input.Semester;
+        if (student.RouteId != input.RouteId)
+        {
+            // Keep the stop on the new route: the nearest one to the student's home pin, if they set one.
+            student.StopId = await RouteMapService.NearestStopOnRouteAsync(db, input.RouteId, student.HomeLatitude, student.HomeLongitude);
+        }
+
         student.RouteId = input.RouteId;
         student.User.FullName = input.FullName.Trim();
         student.User.PhoneNumber = input.Phone;

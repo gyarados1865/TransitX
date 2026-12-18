@@ -129,3 +129,13 @@
 - Settings has switches for trip, attendance, route and announcement notices. Account and security notices always arrive.
 - Every read and update is limited to the signed-in account and checks its security stamp. Links are restricted to local portal paths by the service and by a database constraint.
 - Verified the Release build with zero warnings and all 67 tests against Supabase. In the browser, opened the bell, followed a notice to the attendance page, marked all read, saved and restored a muted kind, and checked the dropdown at 375 pixels.
+
+## Route maps and calculated times
+
+- Vendored Leaflet 1.9.4 after matching the npm tarball's SHA-512 and the published SHA-256 hashes of `leaflet.js` and `leaflet.css`. The map script loads Leaflet only on map pages, with an integrity check. Tiles come from OpenStreetMap with attribution and a dark-mode filter.
+- The `AddRouteMaps` migration adds stop coordinates, cached route plans, schedule direction, student home pins and assigned stops, and driver route assignments, with range and pairing checks. It was applied to the Supabase development database.
+- `RouteMapService` lets administrators edit any route and drivers edit only their assigned route. Each change plans the morning path through the stops to Air University (33.713944 N, 73.025864 E, from OpenStreetMap) and updates schedule arrivals. OSRM car times are scaled by 1.25 for a bus. Without OSRM, the estimate uses straight-line distance × 1.35 at 24 km/h. Each intermediate stop adds 60 seconds.
+- Students set a private home pin within 60 km of campus. Saving it assigns the nearest placed stop on any active route. When a route's stops change, only students on that route are reassigned, so editing one route never moves riders off another.
+- The public OSRM servers accept only TLS 1.3, which the Windows 10 TLS stack used by .NET cannot negotiate, so road routing failed on this laptop. The editor now asks the browser for the route in that case. The server accepts the browser's answer only if it matches the current stops, has one leg per stop, road distances between 0.5 and 5 times the straight line, bus speeds between 0.8 and 40 m/s, and a line that stays within 90 km of campus. Verified in the browser: Ahmed's two stops follow the roads (10.1 km, 20 minutes; morning 07:15 → 07:26 → 07:35, return 14:30 → 14:38 → 14:50), and Ali's home pin assigned F-10 Markaz.
+- The student dashboard has a compact route map. The editor's stop list puts its buttons on a second row, so long names fit beside the map.
+- Fixed a test that tracked entities its cleanup deleted directly, and removed the test routes and accounts that its failed cleanup had left in the development database.

@@ -5,12 +5,12 @@ The initial EF Core migration creates the Identity and transport tables in the `
 | Entity | Relationship and integrity |
 | --- | --- |
 | ApplicationUser | Identity user with full name, phone, active status and a four-bit mask of muted notification kinds (trip, attendance, route and announcement). A check constraint keeps the mask between 0 and 15. |
-| Student | One profile per user, unique registration number and one assigned route at a time. |
-| Driver | One profile per user, unique license number and active status. |
+| Student | One profile per user, unique registration number and one assigned route at a time. An optional private home pin (both coordinates or neither, in range) and an optional assigned stop, cleared if the stop is deleted. |
+| Driver | One profile per user, unique license number, active status and an optional assigned route whose stops the driver may edit. The link clears if the route is deleted. |
 | Bus | Unique registration number, positive capacity and an operational status. |
-| Route | Parent for students, stops, schedules and trips. |
-| RouteStop | Belongs to a route and has a positive order unique within that route. |
-| Schedule | Belongs to a route and stores departure, arrival and a seven-bit operating-day mask with Monday in the lowest bit. |
+| Route | Parent for students, stops, schedules and trips. Caches the planned morning path as `[longitude, latitude]` pairs, the seconds and metres of each leg (stop to stop, then the last stop to campus), the planning source (`road` or `estimate`) and the time it was planned. Leg arrays are both present with equal, positive length, or both absent. |
+| RouteStop | Belongs to a route and has a positive order unique within that route. An optional map position: both coordinates or neither, each in range. |
+| Schedule | Belongs to a route and stores departure, arrival, a seven-bit operating-day mask with Monday in the lowest bit, and a direction: 0 for runs to campus, 1 for runs from campus. |
 | Trip | References a bus, driver, route and optional schedule. PostgreSQL excludes overlapping scheduled or ongoing assignments for the same bus or driver. It also permits only one ongoing trip per bus or driver. |
 | TripStudent | Captures eligible students when a driver starts a trip. The pair of trip and student identifies one roster entry. |
 | Attendance | Links a boarding-list entry and marking user. A driver link is recorded for driver entries. A trip and student can have only one mark. |
@@ -23,6 +23,8 @@ Historical trip and attendance references require restrictive deletes. Accounts 
 Trip times use local service dates. An arrival earlier than its departure time falls on the following date. Assignment intervals include the departure instant and exclude the arrival instant so consecutive trips can share a boundary.
 
 The boarding-list migration preserves entries for all previously marked students. For trips already in progress when the migration runs, it also includes students actively assigned to the route at migration time.
+
+Coordinate checks are written so they never evaluate to NULL, because PostgreSQL accepts a row whose check is NULL. Route timing is recalculated whenever a stop changes, inside the same transaction and under the route lock. Morning runs visit the stops in order and end at campus; return runs start at campus and visit them in reverse. Each intermediate stop adds the configured dwell time. Schedule arrivals follow the plan once every stop is placed.
 
 Notifications are written in the same transaction as the change they describe, so a failed or rolled-back change leaves no notice. Muted kinds are skipped when the notification is created; account and security notices cannot be muted.
 

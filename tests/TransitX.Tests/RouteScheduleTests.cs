@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TransitX.Models;
 using TransitX.Services;
 using TransitX.ViewModels;
@@ -15,21 +16,23 @@ public sealed class RouteScheduleTests(WebApplicationFactory<Program> applicatio
     {
         await using var session = await AdminTestSession.CreateAsync(application.Services);
         var routes = new RouteManagement(session.Access, session.Contexts);
-        var schedules = new ScheduleManagement(session.Access, session.Contexts);
+        var schedules = new ScheduleManagement(session.Access, session.Contexts, Options.Create(new RoutingOptions()));
+        var maps = RouteMapTesting.Create(session.Access, session.Contexts);
         var name = $"Route test {Guid.NewGuid():N}";
         Assert.Empty(await routes.SaveAsync(new RouteInput { Name = name, Start = "Campus", End = "Terminal" }));
         var route = Assert.Single((await routes.ListAsync(name, 1)).Items);
         try
         {
-            Assert.Empty(await routes.SaveStopAsync(route.Id, new StopInput { Name = "Campus", Order = 1 }));
-            Assert.Empty(await routes.SaveStopAsync(route.Id, new StopInput { Name = "Library", Order = 2 }));
-            Assert.NotEmpty(await routes.SaveStopAsync(route.Id, new StopInput { Name = "Duplicate position", Order = 2 }));
-            var stops = await routes.GetStopsAsync(route.Id);
+            Assert.Empty(await maps.AddStopAsync(route.Id, RouteMapTesting.Stop("Campus", 33.7000, 73.0200)));
+            Assert.Empty(await maps.AddStopAsync(route.Id, RouteMapTesting.Stop("Library", 33.6900, 73.0300)));
+            Assert.NotEmpty(await maps.AddStopAsync(route.Id, new StopDraft { Name = "" }));
+            var stops = (await maps.GetAsync(route.Id))!.Stops;
             Assert.Equal(new[] { "Campus", "Library" }, stops.Select(stop => stop.Name));
-            Assert.Empty(await routes.MoveStopAsync(route.Id, stops[1].Id, earlier: true));
-            Assert.Equal(new[] { "Library", "Campus" }, (await routes.GetStopsAsync(route.Id)).Select(stop => stop.Name));
-            Assert.Empty(await routes.DeleteStopAsync(route.Id, stops[1].Id));
-            Assert.Single(await routes.GetStopsAsync(route.Id));
+            Assert.Empty(await maps.MoveStopAsync(route.Id, stops[1].Id, earlier: true));
+            Assert.NotEmpty(await maps.MoveStopAsync(route.Id, stops[1].Id, earlier: true));
+            Assert.Equal(new[] { "Library", "Campus" }, (await maps.GetAsync(route.Id))!.Stops.Select(stop => stop.Name));
+            Assert.Empty(await maps.DeleteStopAsync(route.Id, stops[1].Id));
+            Assert.Single((await maps.GetAsync(route.Id))!.Stops);
 
             var input = new ScheduleInput { RouteId = route.Id, Departure = new(23, 30), Arrival = new(0, 30) };
             Assert.NotEmpty(await schedules.SaveAsync(input));

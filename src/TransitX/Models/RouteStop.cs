@@ -15,4 +15,8 @@ public sealed class RouteStop
     public string? LocationDescription { get; set; }
 
     public int StopOrder { get; set; }
+
+    /// <summary>Map position; both are set together. Travel times are calculated once every stop has one.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
 }

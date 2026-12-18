@@ -1,0 +1,109 @@
+@using TransitX.Models
+@using TransitX.Services
+
+@{
+    var morning = Map.Schedules.Where(schedule => schedule.Direction == TripDirection.ToCampus).ToList();
+    var evening = Map.Schedules.Where(schedule => schedule.Direction == TripDirection.FromCampus).ToList();
+}
+
+@if (Map.Schedules.Count == 0)
+{
+    <EmptyState Message="The transport office has not published schedules for this route yet." />
+}
+else
+{
+    @if (!Map.IsPlanned)
+    {
+        <p class="timetable-note"><Icon Name="pin" Size="18" /> Stop times appear once every stop is placed on the map.</p>
+    }
+    <div class="timetable-grid">
+        @if (morning.Count > 0)
+        {
+            <div class="timetable-block">
+                <h3><span class="direction-chip direction-in"><Icon Name="arrow-right" Size="16" /></span> To @Map.CampusName</h3>
+                <div class="table-responsive" role="region" tabindex="0" aria-label="Morning timetable">
+                    <table class="table portal-table timetable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Stop</th>
+                                @foreach (var schedule in morning)
+                                {
+                                    <th scope="col">@schedule.Departure.ToString("HH:mm")<small>@RouteTimetable.Days(schedule.Days)</small></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var index = 0; index < Map.Stops.Count; index++)
+                            {
+                                var stop = Map.Stops[index];
+                                var position = index;
+                                <tr class="@(stop.Id == HighlightStopId ? "is-highlighted" : null)">
+                                    <th scope="row"><span class="stop-dot">@stop.Position</span> @stop.Name</th>
+                                    @foreach (var schedule in morning)
+                                    {
+                                        <td>@Time(schedule, position, first: position == 0)</td>
+                                    }
+                                </tr>
+                            }
+                            <tr class="timetable-campus">
+                                <th scope="row"><span class="stop-dot stop-dot-campus"><Icon Name="home" Size="14" /></span> @Map.CampusName</th>
+                                @foreach (var schedule in morning)
+                                {
+                                    <td>@schedule.Arrival.ToString("HH:mm")</td>
+                                }
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        @if (evening.Count > 0)
+        {
+            <div class="timetable-block">
+                <h3><span class="direction-chip direction-out"><Icon Name="arrow-up-right" Size="16" /></span> From @Map.CampusName</h3>
+                <div class="table-responsive" role="region" tabindex="0" aria-label="Return timetable">
+                    <table class="table portal-table timetable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Stop</th>
+                                @foreach (var schedule in evening)
+                                {
+                                    <th scope="col">@schedule.Departure.ToString("HH:mm")<small>@RouteTimetable.Days(schedule.Days)</small></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="timetable-campus">
+                                <th scope="row"><span class="stop-dot stop-dot-campus"><Icon Name="home" Size="14" /></span> @Map.CampusName</th>
+                                @foreach (var schedule in evening)
+                                {
+                                    <td>@schedule.Departure.ToString("HH:mm")</td>
+                                }
+                            </tr>
+                            @for (var index = Map.Stops.Count - 1; index >= 0; index--)
+                            {
+                                var stop = Map.Stops[index];
+                                var position = index;
+                                <tr class="@(stop.Id == HighlightStopId ? "is-highlighted" : null)">
+                                    <th scope="row"><span class="stop-dot">@stop.Position</span> @stop.Name</th>
+                                    @foreach (var schedule in evening)
+                                    {
+                                        <td>@Time(schedule, position, first: false)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RouteMapData Map { get; set; } = null!;
+    [Parameter] public int? HighlightStopId { get; set; }
+
+    private static string Time(RouteSchedule schedule, int index, bool first) =>
+        schedule.StopTimes.Count > index ? schedule.StopTimes[index].ToString("HH:mm") : first ? schedule.Departure.ToString("HH:mm") : "–";
+}

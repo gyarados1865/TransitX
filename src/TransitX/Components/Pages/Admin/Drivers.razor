@@ -24,6 +24,17 @@
                         <div><label for="driver-email">Email</label><InputText id="driver-email" type="email" @bind-Value="Editor.Email" /></div>
                         <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" @bind-Value="Editor.Phone" /></div>
                         <div><label for="driver-license">License number</label><InputText id="driver-license" @bind-Value="Editor.LicenseNumber" /></div>
+                        <div>
+                            <label for="driver-route">Assigned route</label>
+                            <InputSelect id="driver-route" @bind-Value="Editor.RouteId" aria-describedby="driver-route-help">
+                                <option value="0">No route</option>
+                                @foreach (var route in Routes)
+                                {
+                                    <option value="@route.Id" disabled="@(!route.IsActive && route.Id != Editor.RouteId)">@route.Name@(route.IsActive ? null : " (inactive)")</option>
+                                }
+                            </InputSelect>
+                            <p id="driver-route-help" class="signup-field-help">The driver can place and order this route's stops on the map.</p>
+                        </div>
                     </div>
                     <div class="editor-actions">
                         <button type="submit" class="btn btn-primary">Save changes</button>
@@ -83,6 +94,7 @@
 @code {
     private TablePage<DriverRow>? Page { get; set; }
     private DriverInput? Editor { get; set; }
+    private IReadOnlyList<RouteChoice> Routes { get; set; } = [];
     private string? Search { get; set; }
     private string? Active { get; set; }
 
@@ -94,6 +106,7 @@
     private Task EditAsync(int id) => RunAsync(async () =>
     {
         Notice = null;
+        Routes = await DriverService.ListRoutesAsync();
         Editor = await DriverService.FindAsync(id);
         if (Editor is null) Errors = ["That driver record could not be found."];
     });

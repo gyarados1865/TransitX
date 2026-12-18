@@ -341,6 +341,9 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("RouteId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -349,6 +352,8 @@ namespace TransitX.Data.Migrations
 
                     b.HasIndex("LicenseNumber")
                         .IsUnique();
+
+                    b.HasIndex("RouteId");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -500,9 +505,15 @@ namespace TransitX.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("LocationDescription")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
 
                     b.Property<int>("RouteId")
                         .HasColumnType("integer");
@@ -522,6 +533,8 @@ namespace TransitX.Data.Migrations
 
                     b.ToTable("RouteStops", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_RouteStops_Location", "(\"Latitude\" IS NULL) = (\"Longitude\" IS NULL) AND (\"Latitude\" IS NULL OR (\"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180))");
+
                             t.HasCheckConstraint("CK_RouteStops_StopOrder", "\"StopOrder\" > 0");
                         });
                 });
@@ -536,6 +549,9 @@ namespace TransitX.Data.Migrations
 
                     b.Property<TimeOnly>("DepartureTime")
                         .HasColumnType("time without time zone");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("integer");
 
                     b.Property<TimeOnly>("ExpectedArrivalTime")
                         .HasColumnType("time without time zone");
@@ -555,6 +571,8 @@ namespace TransitX.Data.Migrations
 
                     b.ToTable("Schedules", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_Schedules_Direction", "\"Direction\" IN (0, 1)");
+
                             t.HasCheckConstraint("CK_Schedules_OperatingDays", "\"OperatingDays\" BETWEEN 1 AND 127");
 
                             t.HasCheckConstraint("CK_Schedules_Times", "\"DepartureTime\" <> \"ExpectedArrivalTime\"");
@@ -574,6 +592,12 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("RegistrationNumber")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -583,6 +607,9 @@ namespace TransitX.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("Semester")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StopId")
                         .HasColumnType("integer");
 
                     b.Property<string>("UserId")
@@ -596,11 +623,15 @@ namespace TransitX.Data.Migrations
 
                     b.HasIndex("RouteId");
 
+                    b.HasIndex("StopId");
+
                     b.HasIndex("UserId")
                         .IsUnique();
 
                     b.ToTable("Students", "tracksure", t =>
                         {
+                            t.HasCheckConstraint("CK_Students_Home", "(\"HomeLatitude\" IS NULL) = (\"HomeLongitude\" IS NULL) AND (\"HomeLatitude\" IS NULL OR (\"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" BETWEEN -180 AND 180))");
+
                             t.HasCheckConstraint("CK_Students_Semester", "\"Semester\" > 0");
                         });
                 });
@@ -625,6 +656,15 @@ namespace TransitX.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.PrimitiveCollection<int[]>("LegMeters")
+                        .HasColumnType("integer[]");
+
+                    b.PrimitiveCollection<int[]>("LegSeconds")
+                        .HasColumnType("integer[]");
+
+                    b.Property<string>("PathJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("RouteName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -635,9 +675,21 @@ namespace TransitX.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("TimingSource")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("TimingUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Routes", "tracksure");
+                    b.ToTable("Routes", "tracksure", t =>
+                        {
+                            t.HasCheckConstraint("CK_Routes_Legs", "(\"LegSeconds\" IS NULL) = (\"LegMeters\" IS NULL) AND (\"LegSeconds\" IS NULL OR (cardinality(\"LegSeconds\") = cardinality(\"LegMeters\") AND cardinality(\"LegSeconds\") > 0))");
+
+                            t.HasCheckConstraint("CK_Routes_TimingSource", "\"TimingSource\" IS NULL OR \"TimingSource\" IN ('road', 'estimate')");
+                        });
                 });
 
             modelBuilder.Entity("TransitX.Models.Trip", b =>
@@ -800,11 +852,18 @@ namespace TransitX.Data.Migrations
 
             modelBuilder.Entity("TransitX.Models.Driver", b =>
                 {
+                    b.HasOne("TransitX.Models.TransportRoute", "Route")
+                        .WithMany()
+                        .HasForeignKey("RouteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("TransitX.Models.ApplicationUser", "User")
                         .WithOne()
                         .HasForeignKey("TransitX.Models.Driver", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Route");
 
                     b.Navigation("User");
                 });
@@ -873,6 +932,11 @@ namespace TransitX.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TransitX.Models.RouteStop", "Stop")
+                        .WithMany()
+                        .HasForeignKey("StopId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("TransitX.Models.ApplicationUser", "User")
                         .WithOne()
                         .HasForeignKey("TransitX.Models.Student", "UserId")
@@ -880,6 +944,8 @@ namespace TransitX.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Route");
+
+                    b.Navigation("Stop");
 
                     b.Navigation("User");
                 });

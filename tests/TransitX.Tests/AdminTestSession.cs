@@ -80,7 +80,8 @@ internal sealed class AdminTestSession : IAsyncDisposable
     {
         try
         {
-            Assert.True((await Users.DeleteAsync(administrator)).Succeeded);
+            var deleted = await Users.DeleteAsync(administrator);
+            Assert.True(deleted.Succeeded, string.Join(" ", deleted.Errors.Select(error => $"{error.Code}: {error.Description}")));
         }
         finally
         {

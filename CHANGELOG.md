@@ -1,5 +1,15 @@
 # Changelog
 
+## Route maps and calculated times
+
+- Added Leaflet maps with OpenStreetMap tiles. Administrators, and drivers on their assigned route, add stops by clicking the map, drag pins to move them and reorder them in a list.
+- TransitX plans the road route through every stop to Air University with OSRM and caches the result. If the server cannot reach OSRM, the editor's browser fetches the route and the server checks it before saving; if neither works, times are estimated from distance.
+- Pickup times for every stop and schedule arrivals are calculated from the plan. Morning runs end at Air University; return runs start there and visit the stops in reverse.
+- Schedules now have a direction, and administrators can assign each driver a route.
+- Students pin their home on a new My route page or use their device's location. TransitX assigns the nearest stop and route, shows the walk, pickup and drop-off times, and keeps the home pin private.
+- Added a timetable for each direction and notifications when a student's stop or a driver's route changes.
+- The student dashboard shows a map of the student's route, home pin and stop.
+
 ## Notifications
 
 - Added a notification bell with an unread count and the five latest notices, a Notifications sidebar link and a full inbox with All and Unread filters, Mark all as read and a confirmed Clear read.

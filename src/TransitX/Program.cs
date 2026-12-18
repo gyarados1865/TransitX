@@ -56,6 +56,14 @@ builder.Services.AddScoped<AccountProvisioning>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.Configure<CampusOptions>(builder.Configuration.GetSection(CampusOptions.Section));
+builder.Services.Configure<RoutingOptions>(builder.Configuration.GetSection(RoutingOptions.Section));
+builder.Services.AddHttpClient<IRouteDirections, RoadDirections>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TransitX/1.0 (campus transport portal)");
+});
+builder.Services.AddScoped<RouteMapService>();
 builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddScoped<StudentManagement>();
 builder.Services.AddScoped<DriverManagement>();

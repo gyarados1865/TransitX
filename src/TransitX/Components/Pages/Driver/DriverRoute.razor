@@ -1,0 +1,40 @@
+@page "/driver/route"
+@attribute [Authorize(Roles = PortalRoles.Driver)]
+@rendermode InteractiveServer
+@inherits ManagementPage
+@using TransitX.Services
+@inject RouteMapService Maps
+
+<PageTitle>My route | TransitX</PageTitle>
+
+<main>
+    <PageHeader Title="My route" Description="Plan your stops on the map. TransitX works out the road route and every pickup time." />
+    <OperationFeedback Errors="Errors" />
+    @if (Loading)
+    {
+        <LoadingStatus Message="Loading your route…" />
+    }
+    else if (RouteId is int routeId)
+    {
+        <RouteStopEditor RouteId="routeId" />
+    }
+    else if (Errors.Count == 0)
+    {
+        <div class="portal-panel empty-feature">
+            <Icon Name="route" Size="34" />
+            <h2>No route assigned yet</h2>
+            <p>The transport office assigns each driver a route. Once yours is set, you can place its stops here.</p>
+        </div>
+    }
+</main>
+
+@code {
+    private int? RouteId { get; set; }
+    private bool Loading { get; set; } = true;
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        RouteId = (await Maps.GetDriverRouteAsync())?.RouteId;
+        Loading = false;
+    });
+}

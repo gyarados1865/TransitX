@@ -1,0 +1,280 @@
+@inherits ManagementPage
+@using TransitX.Services
+@inject RouteMapService Maps
+
+<section class="portal-panel route-editor" aria-labelledby="route-editor-heading-@RouteId">
+    <div class="section-actions">
+        <div class="section-intro">
+            <h2 id="route-editor-heading-@RouteId">@(Map?.Name ?? "Route") stops</h2>
+            <p class="panel-intro" id="route-editor-help-@RouteId">
+                Click the map to add a stop, drag a numbered pin to move it, and set the order below.
+                Every morning run ends at @(Map?.CampusName ?? "campus"); return runs start there and visit the stops in reverse.
+            </p>
+        </div>
+        @Actions
+    </div>
+    <OperationFeedback Notice="@Notice" Errors="Errors" />
+
+    @if (Map is null)
+    {
+        <LoadingStatus Message="Loading the route map…" />
+    }
+    else
+    {
+        <div class="route-summary" aria-live="polite">
+            <span><Icon Name="pin" Size="18" /> <strong>@Map.Stops.Count</strong> @(Map.Stops.Count == 1 ? "stop" : "stops")</span>
+            @if (Map.IsPlanned)
+            {
+                <span><Icon Name="route" Size="18" /> <strong>@Map.TotalKilometres.ToString("0.0")</strong> km to @Map.CampusName</span>
+                <span><Icon Name="clock" Size="18" /> <strong>@Map.TotalMinutes</strong> min end to end</span>
+                <span class="route-source">@(Map.TimingSource == "road" ? "Road route from OpenStreetMap" : "Estimated from distance")</span>
+            }
+            else if (Map.Stops.Count > 0)
+            {
+                <span class="route-source">Place every stop on the map to calculate times.</span>
+            }
+        </div>
+
+        <div class="route-editor-grid">
+            <RouteMap @ref="mapView" Map="Map" Mode="edit" Pending="Pending" SelectedStopId="PlacingStopId ?? EditingId"
+                      Label="@($"Map of {Map.Name}. Click to add a stop.")" DescribedBy="@($"route-editor-help-{RouteId}")"
+                      MapClicked="OnMapClickedAsync" StopDragged="OnStopDraggedAsync" StopSelected="Select" />
+
+            <div class="route-editor-side">
+                @if (Pending is not null)
+                {
+                    <EditForm Model="NewStop" OnValidSubmit="AddAsync" class="portal-form stop-card stop-card-new">
+                        <DataAnnotationsValidator />
+                        <fieldset disabled="@Busy">
+                            <h3>New stop @(Map.Stops.Count + 1)</h3>
+                            <label for="new-stop-name-@RouteId">Stop name</label>
+                            <InputText id="@($"new-stop-name-{RouteId}")" @bind-Value="NewStop.Name" placeholder="For example, Faizabad Interchange" />
+                            <ValidationMessage For="() => NewStop.Name" />
+                            <label for="new-stop-location-@RouteId">Landmark (optional)</label>
+                            <InputText id="@($"new-stop-location-{RouteId}")" @bind-Value="NewStop.Location" placeholder="Opposite the metro station" />
+                            <div class="editor-actions">
+                                <button class="btn btn-primary btn-sm" type="submit"><Icon Name="check" Size="16" /> Add stop</button>
+                                <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => Pending = null">Cancel</button>
+                            </div>
+                        </fieldset>
+                    </EditForm>
+                }
+                else if (PlacingStopId is int placing)
+                {
+                    <div class="stop-card stop-card-new" role="status">
+                        <h3>Place @Map.Stops.First(stop => stop.Id == placing).Name</h3>
+                        <p>Click the map where the bus should stop.</p>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => PlacingStopId = null">Cancel</button>
+                    </div>
+                }
+
+                <ol class="route-stop-list" aria-label="Stops in morning order">
+                    @foreach (var stop in Map.Stops)
+                    {
+                        <li @key="stop.Id" class="stop-item @(stop.Id == EditingId ? "is-editing" : null) @(stop.IsPlaced ? null : "is-unplaced")">
+                            <span class="stop-dot">@stop.Position</span>
+                            @if (Editing is not null && stop.Id == EditingId)
+                            {
+                                <EditForm Model="Editing" OnValidSubmit="SaveAsync" class="portal-form stop-edit">
+                                    <DataAnnotationsValidator />
+                                    <fieldset disabled="@Busy">
+                                        <label for="stop-name-@stop.Id">Stop name</label>
+                                        <InputText id="@($"stop-name-{stop.Id}")" @bind-Value="Editing.Name" />
+                                        <ValidationMessage For="() => Editing.Name" />
+                                        <label for="stop-location-@stop.Id">Landmark (optional)</label>
+                                        <InputText id="@($"stop-location-{stop.Id}")" @bind-Value="Editing.Location" />
+                                        <div class="editor-actions">
+                                            <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                                            <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => Editing = null">Cancel</button>
+                                        </div>
+                                    </fieldset>
+                                </EditForm>
+                            }
+                            else
+                            {
+                                <div class="stop-text">
+                                    <strong>@stop.Name</strong>
+                                    <span>
+                                        @if (!stop.IsPlaced)
+                                        {
+                                            <em>Not on the map yet</em>
+                                        }
+                                        else if (stop.Time is TimeOnly time)
+                                        {
+                                            <text>Morning pickup @time.ToString("HH:mm")</text>
+                                        }
+                                        @if (stop.Location is not null)
+                                        {
+                                            <text> · @stop.Location</text>
+                                        }
+                                    </span>
+                                </div>
+                                <div class="stop-actions">
+                                    @if (!stop.IsPlaced)
+                                    {
+                                        <button class="btn btn-sm btn-primary" type="button" @onclick="() => StartPlacing(stop.Id)" disabled="@Busy">Place</button>
+                                    }
+                                    <button class="icon-button" type="button" @onclick="() => Edit(stop)" disabled="@Busy" aria-label="@($"Rename {stop.Name}")" title="Rename">
+                                        <Icon Name="settings" Size="16" />
+                                    </button>
+                                    <button class="icon-button" type="button" @onclick="() => MoveAsync(stop.Id, true)" disabled="@(Busy || stop.Position == 1)"
+                                            aria-label="@($"Move {stop.Name} earlier")" title="Earlier"><span aria-hidden="true">↑</span></button>
+                                    <button class="icon-button" type="button" @onclick="() => MoveAsync(stop.Id, false)" disabled="@(Busy || stop.Position == Map.Stops.Count)"
+                                            aria-label="@($"Move {stop.Name} later")" title="Later"><span aria-hidden="true">↓</span></button>
+                                    <ConfirmButton Label="Remove" Prompt="@($"Remove the stop {stop.Name}?")" Disabled="Busy" Confirmed="() => RemoveAsync(stop.Id)" />
+                                </div>
+                            }
+                        </li>
+                    }
+                    <li class="stop-item stop-item-campus">
+                        <span class="stop-dot stop-dot-campus"><Icon Name="home" Size="14" /></span>
+                        <div class="stop-text">
+                            <strong>@Map.CampusName</strong>
+                            <span>Final stop of every morning run</span>
+                        </div>
+                    </li>
+                </ol>
+                @if (Map.Stops.Count == 0)
+                {
+                    <p class="timetable-note">No stops yet. Click the map near the first pickup point to begin.</p>
+                }
+                @if (Map.Stops.Count > 0 && Map.Stops.All(stop => stop.IsPlaced) && Map.TimingSource == "estimate")
+                {
+                    <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="RecalculateAsync" disabled="@Busy">
+                        <Icon Name="route" Size="16" /> Try road routing again
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="route-timetable">
+            <h3 class="section-subheading">Timetable</h3>
+            <RouteTimetableView Map="Map" />
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public int RouteId { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private RouteMap? mapView;
+    private RouteMapData? Map { get; set; }
+    private MapPoint? Pending { get; set; }
+    private StopDraft NewStop { get; set; } = new();
+    private StopDraft? Editing { get; set; }
+    private int? EditingId => Editing?.Id;
+    private int? PlacingStopId { get; set; }
+
+    private int loadedRouteId;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (loadedRouteId == RouteId) return Task.CompletedTask;
+        loadedRouteId = RouteId;
+        Map = null;
+        Pending = null;
+        Editing = null;
+        PlacingStopId = null;
+        return RunAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync()
+    {
+        Map = await Maps.GetAsync(RouteId);
+        if (Map is null) Errors = ["This route is not available to you."];
+    }
+
+    private async Task OnMapClickedAsync(MapPoint point)
+    {
+        if (Busy) return;
+        if (PlacingStopId is int stopId)
+        {
+            PlacingStopId = null;
+            await ChangeAsync(() => Maps.MoveStopPointAsync(RouteId, stopId, point.Latitude, point.Longitude), "Stop placed.");
+            return;
+        }
+
+        Editing = null;
+        if (Pending is null) NewStop = new();
+        Pending = point;
+    }
+
+    private Task OnStopDraggedAsync(RouteMap.StopPoint moved) =>
+        ChangeAsync(() => Maps.MoveStopPointAsync(RouteId, moved.Id, moved.Point.Latitude, moved.Point.Longitude), "Stop moved.");
+
+    private void Select(int stopId)
+    {
+        var stop = Map?.Stops.FirstOrDefault(item => item.Id == stopId);
+        if (stop is not null) Edit(stop);
+    }
+
+    private void Edit(MapStop stop)
+    {
+        Pending = null;
+        PlacingStopId = null;
+        Editing = new StopDraft { Id = stop.Id, Name = stop.Name, Location = stop.Location };
+    }
+
+    private void StartPlacing(int stopId)
+    {
+        Pending = null;
+        Editing = null;
+        PlacingStopId = stopId;
+    }
+
+    private Task AddAsync()
+    {
+        NewStop.Latitude = Pending?.Latitude;
+        NewStop.Longitude = Pending?.Longitude;
+        return ChangeAsync(() => Maps.AddStopAsync(RouteId, NewStop), "Stop added. Times were recalculated.", refit: Map?.Stops.Count == 0);
+    }
+
+    private Task SaveAsync() => ChangeAsync(() => Maps.UpdateStopAsync(RouteId, Editing!), "Stop saved.");
+    private Task MoveAsync(int id, bool earlier) => ChangeAsync(() => Maps.MoveStopAsync(RouteId, id, earlier), "Stop order updated. Times were recalculated.");
+    private Task RemoveAsync(int id) => ChangeAsync(() => Maps.DeleteStopAsync(RouteId, id), "Stop removed.");
+    private Task RecalculateAsync() => ChangeAsync(() => Maps.RecalculateAsync(RouteId), "Route recalculated.", reportRoad: true);
+
+    /// <summary>
+    /// When this server could not reach the road service, asks the browser to fetch the route and hands it back to the
+    /// server, which checks it before saving. Returns whether the road route is now in use.
+    /// </summary>
+    private async Task<bool> UseBrowserRoadAsync()
+    {
+        if (Map is not { TimingSource: "estimate" } || mapView is null || Maps.RoadServiceUrl is not { } service) return false;
+        if (RouteMapService.RoadPoints(Map) is not { } points) return false;
+        var response = await mapView.RoadAsync(service, points);
+        if (response is null) return false;
+        var errors = await Maps.UseBrowserRoadPlanAsync(RouteId, points, response);
+        if (errors.Count > 0) return false;
+        await LoadAsync();
+        return true;
+    }
+
+    private Task ChangeAsync(Func<Task<IReadOnlyList<string>>> operation, string notice, bool refit = false, bool reportRoad = false) => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await operation();
+        if (Errors.Count > 0)
+        {
+            // A rejected drag leaves the pin where it was dropped; reload to put it back.
+            await LoadAsync();
+            return;
+        }
+
+        Notice = notice;
+        Pending = null;
+        Editing = null;
+        NewStop = new();
+        await LoadAsync();
+        if (Map is { TimingSource: "estimate" } && !await UseBrowserRoadAsync() && reportRoad)
+        {
+            Notice = null;
+            Errors = ["Road routing is unavailable right now, so times are estimated from distance."];
+        }
+
+        if (refit) mapView?.Refit();
+        await Changed.InvokeAsync();
+    });
+}

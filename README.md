@@ -59,15 +59,21 @@ An administrator opens **Signup requests**, verifies the applicant’s email and
 
 | Role | Workflows |
 | --- | --- |
-| Administrator | Review the live dashboard, manage student and driver accounts, register buses, configure route stops and schedules, assign and cancel trips, and review or correct attendance. |
-| Driver | View assigned trips, preview the boarding list, start a trip, record Present or Absent for each student, and complete the trip. |
-| Student | View the route, bus, stops, service schedule, trip status, and personal attendance history and rate. |
+| Administrator | Review the live dashboard, manage student and driver accounts, assign drivers to routes, register buses, place route stops on the map, set schedules for each direction, assign and cancel trips, and review or correct attendance. |
+| Driver | Plan the assigned route's stops on the map, view assigned trips, preview the boarding list, start a trip, record Present or Absent for each student, and complete the trip. |
+| Student | Pin a home location to get the nearest stop, view the route map, pickup and drop-off times, bus, trip status, notifications, and personal attendance history and rate. |
 
-1. Sign in as the administrator. Create an active route, add ordered stops, and create a schedule on the intended trip day.
+1. Sign in as the administrator. Create an active route, place its stops on the map (or assign the route to a driver, who places them under **My route**), and create a morning and a return schedule on the intended trip day.
 2. Register an active bus. Have the driver and students submit their signup forms. Open **Signup requests** as the administrator, assign each student to the route, and approve the requests.
 3. Create a trip with that route, bus, and driver. If you attach a recurring schedule, choose a day it operates.
 4. Sign in as the driver, select the trip from **Assigned trips**, and start it. Open its boarding list, mark every student, save attendance, then complete the trip.
-5. Sign in as a student. Check the route and schedule on the dashboard and the recorded result in **My attendance**. Use the administrator's **Attendance** register to demonstrate a correction.
+5. Sign in as a student. Pin a home under **My route** to get the nearest stop and its pickup time, then check the dashboard and the recorded result in **My attendance**. Use the administrator's **Attendance** register to demonstrate a correction.
+
+## Maps and routing
+
+Route maps use [Leaflet](https://leafletjs.com) with [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles. Stop times come from the [OSRM](https://project-osrm.org) demo server, with a bus factor of 1.25 on car times and 60 seconds at each stop. Air University (33.713944 N, 73.025864 E) ends every morning run and starts every return run. The `Campus` and `Routing` sections of `appsettings.json` hold these values. Set `Routing:OsrmUrl` to your own OSRM server, or leave it empty to estimate times from distance.
+
+The public OSRM servers accept only TLS 1.3, which Windows 10 cannot negotiate. On Windows 10 the route editor fetches the road route in the browser, and the server checks the result before saving it. Home pins stay on the server and are visible only to their student. See [Third-party notices](THIRD_PARTY_NOTICES.md) for licences and usage policies.
 
 ## Verify the release
 

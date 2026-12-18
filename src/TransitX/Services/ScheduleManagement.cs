@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using TransitX.Authorization;
 using TransitX.Data;
@@ -6,7 +7,8 @@ using TransitX.ViewModels;
 
 namespace TransitX.Services;
 
-public sealed class ScheduleManagement(PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts)
+public sealed class ScheduleManagement(
+    PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts, IOptions<RoutingOptions> routing)
 {
     public async Task<IReadOnlyList<RouteChoice>> GetRoutesAsync()
     {
@@ -25,7 +27,7 @@ public sealed class ScheduleManagement(PortalAccess access, IDbContextFactory<Ap
         return await schedules.OrderBy(schedule => schedule.Route.RouteName).ThenBy(schedule => schedule.DepartureTime)
             .ThenBy(schedule => schedule.Id).Select(schedule => new ScheduleRow(schedule.Id, schedule.RouteId,
                 schedule.Route.RouteName, schedule.DepartureTime, schedule.ExpectedArrivalTime, schedule.OperatingDays,
-                schedule.IsActive)).GetPageAsync(page);
+                schedule.IsActive, schedule.Direction)).GetPageAsync(page);
     }
 
     public async Task<IReadOnlyList<string>> SaveAsync(ScheduleInput input)
@@ -65,6 +67,14 @@ public sealed class ScheduleManagement(PortalAccess access, IDbContextFactory<Ap
         schedule.RouteId = input.RouteId;
         schedule.DepartureTime = input.Departure;
         schedule.ExpectedArrivalTime = input.Arrival;
+        schedule.Direction = input.Direction;
+        // A planned route sets the arrival from its stops; otherwise the entered arrival stands.
+        var stopCount = await db.RouteStops.CountAsync(stop => stop.RouteId == input.RouteId);
+        if (route.LegSeconds is { Length: > 0 } legs && legs.Length == stopCount)
+        {
+            var arrival = RouteTimetable.Build(input.Departure, input.Direction, legs, routing.Value.DwellSeconds).Arrival;
+            if (arrival != input.Departure) schedule.ExpectedArrivalTime = arrival;
+        }
         schedule.OperatingDays = input.Days;
         schedule.IsActive = input.IsActive;
         await db.SaveChangesAsync();
@@ -73,4 +83,5 @@ public sealed class ScheduleManagement(PortalAccess access, IDbContextFactory<Ap
     }
 }
 
-public sealed record ScheduleRow(int Id, int RouteId, string Route, TimeOnly Departure, TimeOnly Arrival, OperatingDays Days, bool IsActive);
+public sealed record ScheduleRow(int Id, int RouteId, string Route, TimeOnly Departure, TimeOnly Arrival, OperatingDays Days, bool IsActive,
+    TripDirection Direction = TripDirection.ToCampus);

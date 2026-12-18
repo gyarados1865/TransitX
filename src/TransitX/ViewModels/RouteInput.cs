@@ -13,14 +13,6 @@ public sealed class RouteInput
     public bool IsActive { get; set; } = true;
 }
 
-public sealed class StopInput
-{
-    public int Id { get; init; }
-    [Required, StringLength(120)] public string Name { get; set; } = "";
-    [StringLength(250)] public string? Location { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "Use a positive stop position.")] public int Order { get; set; }
-}
-
 public sealed class ScheduleInput
 {
     public int Id { get; init; }
@@ -28,5 +20,6 @@ public sealed class ScheduleInput
     public TimeOnly Departure { get; set; }
     public TimeOnly Arrival { get; set; }
     public OperatingDays Days { get; set; }
+    [EnumDataType(typeof(TripDirection))] public TripDirection Direction { get; set; } = TripDirection.ToCampus;
     public bool IsActive { get; set; } = true;
 }

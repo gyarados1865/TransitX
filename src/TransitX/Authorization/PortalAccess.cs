@@ -11,6 +11,14 @@ public sealed class PortalAccess(
     AuthenticationStateProvider authentication, IDbContextFactory<ApplicationDbContext> contexts,
     IOptions<IdentityOptions> options)
 {
+    /// <summary>Confirms the member holds one of the roles and returns their id with the role that matched.</summary>
+    public async Task<(string UserId, string Role)> RequireAnyRoleAsync(params string[] roles)
+    {
+        var principal = (await authentication.GetAuthenticationStateAsync()).User;
+        var role = roles.FirstOrDefault(principal.IsInRole) ?? throw new UnauthorizedAccessException();
+        return (await RequireRoleAsync(role), role);
+    }
+
     public async Task<string> RequireRoleAsync(string role, CancellationToken cancellationToken = default)
     {
         var principal = (await authentication.GetAuthenticationStateAsync()).User;
