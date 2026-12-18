@@ -23,7 +23,8 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
         if (status is BusStatus filter) buses = buses.Where(bus => bus.Status == filter);
 
         return await buses.OrderBy(bus => bus.RegistrationNumber).ThenBy(bus => bus.Id)
-            .Select(bus => new BusRow(bus.Id, bus.RegistrationNumber, bus.Model, bus.Capacity, bus.Status))
+            .Select(bus => new BusRow(bus.Id, bus.RegistrationNumber, bus.Model, bus.Capacity, bus.Status,
+                db.Drivers.Where(driver => driver.BusId == bus.Id).Select(driver => driver.User.FullName).FirstOrDefault()))
             .GetPageAsync(page);
     }
 
@@ -58,6 +59,7 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var number = input.RegistrationNumber.Trim().ToUpperInvariant();
+        var leavingService = false;
         Bus? bus;
         if (input.Id == 0)
         {
@@ -75,6 +77,8 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
             {
                 return ["Disapprove or delete this bus's upcoming trips and let ongoing trips finish before taking it out of service."];
             }
+
+            leavingService = bus.Status == BusStatus.Active && input.Status != BusStatus.Active;
         }
 
         bus.RegistrationNumber = number;
@@ -84,6 +88,10 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
         bus.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         try
         {
+            await db.SaveChangesAsync();
+            // A bus out of service is released from its driver; a new or returning bus goes to a driver who has none.
+            if (leavingService) await BusAssignment.ReleaseBusAsync(db, bus.Id, "is out of service");
+            await BusAssignment.AssignWaitingDriversAsync(db);
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             return [];
@@ -96,4 +104,4 @@ public sealed class BusManagement(PortalAccess access, IDbContextFactory<Applica
     }
 }
 
-public sealed record BusRow(int Id, string Registration, string Model, int Capacity, BusStatus Status);
+public sealed record BusRow(int Id, string Registration, string Model, int Capacity, BusStatus Status, string? Driver);

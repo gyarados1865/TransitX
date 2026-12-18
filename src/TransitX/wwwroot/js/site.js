@@ -141,8 +141,14 @@
         try {
             const response = await fetch("/account/notifications/summary", { headers: { Accept: "application/json" }, credentials: "same-origin" });
             if (!response.ok) return;
-            const { unread } = await response.json();
+            const { unread, reviews } = await response.json();
             const label = unread > 99 ? "99+" : String(unread);
+            document.querySelectorAll("[data-review-count]").forEach((badge) => {
+                const count = reviews?.[badge.dataset.reviewCount] ?? 0;
+                badge.textContent = count > 99 ? "99+" : String(count);
+                badge.title = `${count} waiting for review`;
+                badge.hidden = count === 0;
+            });
             counters.forEach((counter) => {
                 const changed = counter.textContent !== label;
                 counter.textContent = label;
@@ -160,6 +166,8 @@
         }
     };
     setInterval(refreshNotifications, 45000);
+    // Review pages call this after a decision so the counts beside the menu change at once.
+    window.transitxRefreshCounts = refreshNotifications;
     document.addEventListener("visibilitychange", refreshNotifications);
 
     // The public header gains a shadow once the page scrolls.

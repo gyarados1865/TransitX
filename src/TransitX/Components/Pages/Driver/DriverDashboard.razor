@@ -25,7 +25,20 @@
     {
         <section class="portal-panel editor-panel">
             <h2>Driver profile</h2>
-            <dl class="profile-fields"><div><dt>License number</dt><dd>@Data.LicenseNumber</dd></div></dl>
+            <dl class="profile-fields">
+                <div><dt>License number</dt><dd>@Data.LicenseNumber</dd></div>
+                <div><dt>Bus</dt><dd>@(Data.Bus ?? "Waiting for a free bus")</dd></div>
+                <div><dt>Route</dt><dd>
+                    @if (Data.Route is null)
+                    {
+                        <a href="/driver/route">Plan your route</a>
+                    }
+                    else
+                    {
+                        <a href="/driver/route">@Data.Route</a> <RecordStatus Status="Data.RouteApproval!.Value" />
+                    }
+                </dd></div>
+            </dl>
         </section>
         <div class="dashboard-grid">
             @if (Data.Trips.Current is { } ongoing)

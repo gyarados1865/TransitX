@@ -16,14 +16,14 @@ public sealed class AdminDashboardService(PortalAccess access, IDbContextFactory
         var drivers = await db.Drivers.CountAsync(driver => driver.IsActive && driver.User.IsActive, cancellationToken);
         var buses = await db.Buses.CountAsync(cancellationToken);
         var routes = await db.Routes.CountAsync(route => route.IsActive, cancellationToken);
-        var tripTotals = await db.Trips.GroupBy(trip => trip.Status)
+        var tripTotals = await db.Trips.Where(trip => trip.Approval == ApprovalStatus.Approved).GroupBy(trip => trip.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
         var attendanceTotals = await db.Attendance.GroupBy(record => record.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
 
-        var trips = await db.Trips.AsNoTracking()
+        var trips = await db.Trips.AsNoTracking().Where(trip => trip.Approval == ApprovalStatus.Approved)
             .OrderByDescending(trip => trip.TripDate).ThenByDescending(trip => trip.StartTime).ThenByDescending(trip => trip.Id)
             .Take(6)
             .Select(trip => new DashboardTrip(trip.Route.RouteName, trip.Bus.RegistrationNumber,
@@ -39,13 +39,14 @@ public sealed class AdminDashboardService(PortalAccess access, IDbContextFactory
 
         return new(students, drivers, buses, routes, tripTotals.GetValueOrDefault(TripStatus.Scheduled),
             tripTotals.GetValueOrDefault(TripStatus.InProgress), tripTotals.GetValueOrDefault(TripStatus.Completed),
-            attendanceTotals.GetValueOrDefault(AttendanceStatus.Present), attendanceTotals.GetValueOrDefault(AttendanceStatus.Absent), trips, attendance);
+            attendanceTotals.GetValueOrDefault(AttendanceStatus.Present), attendanceTotals.GetValueOrDefault(AttendanceStatus.Absent), trips, attendance,
+            await ReviewQueue.CountAsync(db));
     }
 }
 
 public sealed record AdminDashboardData(
     int Students, int Drivers, int Buses, int Routes, int Scheduled, int InProgress, int Completed,
-    int Present, int Absent, IReadOnlyList<DashboardTrip> Trips, IReadOnlyList<DashboardAttendance> Attendance);
+    int Present, int Absent, IReadOnlyList<DashboardTrip> Trips, IReadOnlyList<DashboardAttendance> Attendance, ReviewCounts Reviews);
 
 public sealed record DashboardTrip(string Route, string Bus, string Driver, DateOnly Date, TimeOnly Time, TripStatus Status);
 

@@ -64,7 +64,9 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
 
             if (input.Role == PortalRoles.Driver)
             {
-                AddDriverProfile(db, user.Id, input.LicenseNumber!);
+                var driver = AddDriverProfile(db, user.Id, input.LicenseNumber!);
+                await db.SaveChangesAsync();
+                await BusAssignment.AssignAsync(db, driver.Id);
             }
             else
             {
@@ -82,8 +84,8 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
         }
     }
 
-    internal static void AddDriverProfile(ApplicationDbContext db, string userId, string licenseNumber) =>
-        db.Drivers.Add(new Driver { UserId = userId, LicenseNumber = licenseNumber.Trim().ToUpperInvariant() });
+    internal static Driver AddDriverProfile(ApplicationDbContext db, string userId, string licenseNumber) =>
+        db.Drivers.Add(new Driver { UserId = userId, LicenseNumber = licenseNumber.Trim().ToUpperInvariant() }).Entity;
 
     internal static void AddStudentProfile(ApplicationDbContext db, string userId, string registrationNumber,
         string department, int semester, int routeId) => db.Students.Add(new Student

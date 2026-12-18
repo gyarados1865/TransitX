@@ -185,3 +185,12 @@
 - The driver portal has a Schedules page and a Trips page with the request form. The admin Schedules and Trips pages lost their create and edit forms, and the attendance register lists approved trips only.
 - Tests cover the full schedule and trip workflow for two drivers (requests, duplicates, ownership, approval, disapproval with a note, resubmission, withdrawal, cancellation, running only approved trips, deletion limits and two requests at once), trip approval notices, and the admin Schedules and Trips pages over HTTP. All 106 tests pass. The driver Schedules and Trips pages were checked in the browser as Ahmed.
 
+## Admin review counts, view-only attendance and deletions
+
+- `ReviewQueue` counts waiting signups, routes, schedules and trips for an active administrator. The layout shows them beside the admin menu links, the notification summary endpoint returns them for `site.js` to refresh, and review pages refresh them after each decision.
+- `AttendanceService.SaveAsync` accepts only the trip's driver, and the office's boarding list is read-only.
+- `BusAssignment` gives a driver the first free bus in service (with `FOR UPDATE SKIP LOCKED`, so simultaneous approvals take different buses), passes freed buses to waiting drivers, and releases a bus that leaves service. It runs on signup approval, account creation, bus changes, disapproval, approval again and deletion.
+- `DriverManagement.DeleteAsync` and `StudentManagement.DeleteAsync` delete accounts that have no history to keep, as described in the changelog.
+- One run of the new deletion test failed during cleanup and left a test bus, a test driver, a test route and its temporary administrator in the development database. The test now clears its tracked rows before cleanup, and the leftovers were removed. The database again holds only the two real buses, held by Ahmed and Hamza.
+- All 107 tests pass. Ahmed's dashboard shows his bus and approved route in the browser.
+

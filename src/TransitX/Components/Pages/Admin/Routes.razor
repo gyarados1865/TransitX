@@ -98,6 +98,7 @@
         Errors = await decision();
         if (Errors.Count > 0) return;
         Notice = notice;
+        await RefreshCountsAsync();
         await ReadPageAsync(Page?.Page ?? 1);
         if (Viewing == id && review is not null) await review.ReloadAsync();
     });

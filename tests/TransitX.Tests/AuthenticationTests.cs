@@ -411,7 +411,8 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         var driverEmail = $"signup-driver-{tag}@example.test";
         var password = $"Test!{Guid.NewGuid():N}9a";
         var route = new TransportRoute { RouteName = $"Signup route {tag}", StartPoint = "Campus", EndPoint = "Station" };
-        db.Routes.Add(route);
+        var bus = new Bus { RegistrationNumber = $"S-{tag}", Model = "Signup test bus", Capacity = 30 };
+        db.AddRange(route, bus);
         await db.SaveChangesAsync();
         using var studentClient = CreateClient();
         using var driverClient = CreateClient();
@@ -467,7 +468,10 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             Assert.Equal(HttpStatusCode.Redirect, resubmitted.StatusCode);
             driverRequest = await FindRequestAsync(driverEmail);
             Assert.Empty(await service.ApproveAsync(driverRequest.Id, 0));
-            Assert.True(await db.Drivers.AnyAsync(driver => driver.UserId == driverRequest.UserId));
+            // The approved driver is given the free bus and told which one it is.
+            Assert.True(await db.Drivers.AnyAsync(driver => driver.UserId == driverRequest.UserId && driver.BusId == bus.Id));
+            Assert.Contains(bus.RegistrationNumber.ToUpperInvariant(), await db.Notifications.Where(notice => notice.UserId == driverRequest.UserId &&
+                notice.Title == "Welcome to TransitX").Select(notice => notice.Body).SingleAsync(), StringComparison.OrdinalIgnoreCase);
             using var driverLogin = await PostLoginAsync(driverClient, driverEmail, password, "/login/driver");
             Assert.Equal(HttpStatusCode.Redirect, driverLogin.StatusCode);
             Assert.EndsWith("/driver", driverLogin.Headers.Location!.OriginalString);
@@ -481,6 +485,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             await db.Drivers.Where(row => ids.Contains(row.UserId)).ExecuteDeleteAsync();
             await db.Users.Where(row => ids.Contains(row.Id)).ExecuteDeleteAsync();
             await db.Routes.Where(row => row.Id == route.Id).ExecuteDeleteAsync();
+            await db.Buses.Where(row => row.Id == bus.Id).ExecuteDeleteAsync();
         }
 
         Task<RegistrationRequest> FindRequestAsync(string email) => db.RegistrationRequests.AsNoTracking()

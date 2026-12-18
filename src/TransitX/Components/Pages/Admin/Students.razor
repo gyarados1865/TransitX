@@ -59,12 +59,13 @@
                             <tr @key="student.Id">
                                 <th scope="row">@student.FullName</th><td>@student.RegistrationNumber</td><td>@student.Department</td>
                                 <td>@student.Semester</td><td>@student.Route</td>
-                                <td><span class="record-status @(student.IsActive ? "status-good" : "status-muted")">@(student.IsActive ? "Active" : "Inactive")</span></td>
+                                <td><span class="record-status @(student.IsActive ? "status-good" : "status-bad")">@(student.IsActive ? "Approved" : "Disapproved")</span></td>
                                 <td class="table-actions">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
                                             @onclick="() => OpenEditorAsync(student.Id)">View and edit</button>
-                                    <ConfirmButton Label="@(student.IsActive ? "Deactivate" : "Reactivate")" Disabled="Busy"
+                                    <ConfirmButton Label="@(student.IsActive ? "Disapprove" : "Approve again")" Disabled="Busy"
                                                    Prompt="@GetStatusPrompt(student)" Confirmed="() => ChangeStatusAsync(student)" />
+                                    <ConfirmButton Label="Delete" Disabled="Busy" Prompt="@GetDeletePrompt(student)" Confirmed="() => DeleteAsync(student)" />
                                 </td>
                             </tr>
                         }
@@ -122,7 +123,19 @@
         Errors = await StudentsService.SetActiveAsync(student.Id, !student.IsActive);
         if (Errors.Count == 0)
         {
-            Message = student.IsActive ? "Student access deactivated." : "Student access reactivated.";
+            Message = student.IsActive ? $"{student.FullName} was disapproved and can no longer sign in." : $"{student.FullName} was approved again.";
+            await ReadPageAsync(Page?.Page ?? 1);
+        }
+    });
+
+    private Task DeleteAsync(StudentRow student) => RunAsync(async () =>
+    {
+        Message = null;
+        Errors = await StudentsService.DeleteAsync(student.Id);
+        if (Errors.Count == 0)
+        {
+            if (Editor?.Id == student.Id) CloseEditor();
+            Message = $"{student.FullName} was deleted.";
             await ReadPageAsync(Page?.Page ?? 1);
         }
     });
@@ -130,8 +143,11 @@
     private void CloseEditor() => Editor = null;
 
     private static string GetStatusPrompt(StudentRow student) => student.IsActive
-        ? $"Deactivate access for {student.FullName}? Their transport and attendance records will be preserved."
-        : $"Reactivate access for {student.FullName}?";
+        ? $"Disapprove {student.FullName}? They can no longer sign in. Their attendance records are kept."
+        : $"Approve {student.FullName} again? They can sign in to the Student portal.";
+
+    private static string GetDeletePrompt(StudentRow student) =>
+        $"Delete {student.FullName}'s account with their attendance records? This cannot be undone.";
 
     private async Task RunAsync(Func<Task> action)
     {

@@ -5,6 +5,10 @@ using TransitX.Models;
 
 namespace TransitX.Services;
 
+/// <summary>
+/// Boarding lists and Present/Absent marks. Only the trip's own driver records attendance; the transport office views and
+/// exports it.
+/// </summary>
 public sealed class AttendanceService(PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts)
 {
     public async Task<AttendanceSheet?> GetSheetAsync(int tripId, bool administrative)
@@ -23,12 +27,12 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
             .ToDictionaryAsync(record => record.StudentId, record => record.Status);
         return new(trip.Id, trip.Route, trip.Date, trip.Status,
             roster.Select(student => new BoardingStudent(student.Id, student.FullName, student.RegistrationNumber,
-                records.GetValueOrDefault(student.Id))).ToArray());
+                records.GetValueOrDefault(student.Id))).ToArray()) { Recording = !administrative };
     }
 
-    public async Task<IReadOnlyList<string>> SaveAsync(int tripId, IReadOnlyList<AttendanceMark> marks, bool administrative)
+    public async Task<IReadOnlyList<string>> SaveAsync(int tripId, IReadOnlyList<AttendanceMark> marks)
     {
-        var user = await access.RequireRoleAsync(administrative ? PortalRoles.Admin : PortalRoles.Driver);
+        var user = await access.RequireRoleAsync(PortalRoles.Driver);
         if (marks.Count == 0 || marks.Select(mark => mark.StudentId).Distinct().Count() != marks.Count ||
             marks.Any(mark => mark.Status is not (AttendanceStatus.Present or AttendanceStatus.Absent)))
         {
@@ -38,7 +42,7 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         await TransportLocks.TripAsync(db, tripId);
-        var trip = await FindTripAsync(db, tripId, user, administrative);
+        var trip = await FindTripAsync(db, tripId, user, administrative: false);
         if (trip is null || trip.Status is not (TripStatus.InProgress or TripStatus.Completed))
         {
             return ["Attendance cannot be recorded for this trip."];
@@ -78,7 +82,7 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
 
             record.Status = mark.Status;
             record.MarkedByUserId = user;
-            record.MarkedByDriverId = administrative ? null : trip.DriverId;
+            record.MarkedByDriverId = trip.DriverId;
         }
 
         var studentUsers = await db.Students.Where(student => changed.Keys.Contains(student.Id))
@@ -110,7 +114,8 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
     }
 
     private static Task<AttendanceTrip?> FindTripAsync(ApplicationDbContext db, int id, string user, bool administrative) =>
-        db.Trips.AsNoTracking().Where(trip => trip.Id == id && (administrative || (trip.Driver.UserId == user && trip.Driver.IsActive)))
+        db.Trips.AsNoTracking().Where(trip => trip.Id == id && trip.Approval == ApprovalStatus.Approved &&
+                (administrative || (trip.Driver.UserId == user && trip.Driver.IsActive)))
             .Select(trip => new AttendanceTrip(trip.Id, trip.RouteId, trip.Route.RouteName,
                 trip.DriverId, trip.TripDate, trip.Status)).SingleOrDefaultAsync();
 
@@ -120,7 +125,9 @@ public sealed class AttendanceService(PortalAccess access, IDbContextFactory<App
 public sealed record BoardingStudent(int Id, string Name, string Registration, AttendanceStatus Status);
 public sealed record AttendanceSheet(int TripId, string Route, DateOnly Date, TripStatus Status, IReadOnlyList<BoardingStudent> Students)
 {
-    public bool CanEdit => Status is TripStatus.InProgress or TripStatus.Completed;
+    /// <summary>True for the trip's driver, who records the marks; false for the transport office, which only views them.</summary>
+    public bool Recording { get; init; }
+    public bool CanEdit => Recording && Status is (TripStatus.InProgress or TripStatus.Completed);
 }
 
 public sealed record AttendanceMark(int StudentId, AttendanceStatus OriginalStatus, AttendanceStatus Status);

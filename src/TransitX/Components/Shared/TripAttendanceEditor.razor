@@ -28,6 +28,10 @@
             {
                 <p class="text-secondary">Attendance opens when the driver starts the trip.</p>
             }
+            else if (Administrative)
+            {
+                <p class="text-secondary">The trip's driver marks each student Present or Absent. Export the register from the Attendance page.</p>
+            }
             @if (Entries.Count == 0)
             {
                 <EmptyState Message="There are no students on this boarding list." />
@@ -98,7 +102,7 @@
     {
         Notice = null;
         var marks = Entries.Select(entry => new AttendanceMark(entry.Student.Id, entry.Student.Status, entry.Status)).ToArray();
-        Errors = await AttendanceService.SaveAsync(TripId, marks, Administrative);
+        Errors = await AttendanceService.SaveAsync(TripId, marks);
         if (Errors.Count > 0) return;
         Notice = "Attendance saved.";
         await ReadAsync();

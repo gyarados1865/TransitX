@@ -126,22 +126,27 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             var assigned = await users.AddToRoleAsync(request.User, request.Role);
             if (!assigned.Succeeded) return assigned.Errors.Select(error => error.Description).ToArray();
 
-            if (request.Role == PortalRoles.Driver)
+            var isDriver = request.Role == PortalRoles.Driver;
+            string welcome;
+            if (isDriver)
             {
-                AccountProvisioning.AddDriverProfile(db, request.UserId, request.Identifier);
+                var driver = AccountProvisioning.AddDriverProfile(db, request.UserId, request.Identifier);
+                await db.SaveChangesAsync();
+                var bus = await BusAssignment.AssignAsync(db, driver.Id);
+                welcome = (bus is null
+                    ? "Your driver account was approved. No bus is free yet, and you are given one as soon as one is. "
+                    : $"Your driver account was approved and you drive {bus}. ") +
+                    "Plan your route from home to Air University on My route and send it for approval.";
             }
             else
             {
                 AccountProvisioning.AddStudentProfile(db, request.UserId, request.Identifier,
                     request.Department!, request.Semester!.Value, routeId);
+                welcome = "Your student account was approved. Pin your home on My route to get your nearest stop.";
             }
 
-            var isDriver = request.Role == PortalRoles.Driver;
-            await NotificationService.QueueAsync(db, [request.UserId], NotificationKinds.Account, "Welcome to TransitX",
-                isDriver
-                    ? "Your driver account was approved. Your assigned trips appear in the Driver portal."
-                    : "Your student account was approved. Pin your home on My route to get your nearest stop.",
-                isDriver ? "/driver" : "/student");
+            await NotificationService.QueueAsync(db, [request.UserId], NotificationKinds.Account, "Welcome to TransitX", welcome,
+                isDriver ? "/driver/route" : "/student");
             request.ApprovedAt = DateTimeOffset.UtcNow;
             request.ApprovedByUserId = reviewer;
             await db.SaveChangesAsync();

@@ -1497,3 +1497,19 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .direction-choice .direction-option span { display: grid; font-size: .88rem; }
 .direction-choice .direction-option small { color: var(--portal-muted); font-size: .84rem; font-weight: 400; }
 @media (min-width: 40rem) { .direction-choice { grid-template-columns: 1fr 1fr; } }
+.review-queue { margin-bottom: 1.25rem; }
+.review-queue-list { display: grid; gap: .6rem; margin: .75rem 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.review-queue-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .7rem .9rem;
+    border: 1px solid var(--portal-line);
+    border-radius: .9rem;
+    color: inherit;
+    text-decoration: none;
+}
+.review-queue-list a:hover, .review-queue-list a:focus-visible { border-color: var(--tx-amber); }
+.review-queue-list strong { font-size: 1.35rem; color: var(--portal-muted); }
+.review-queue-list a.has-waiting strong { color: var(--tx-amber); }

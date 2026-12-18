@@ -1,5 +1,13 @@
 # Changelog
 
+## Admin review counts, view-only attendance and deletions
+
+- The admin menu shows how many signups, routes, schedules and trips wait for review beside each link, like the notification count. The counts refresh every 45 seconds and straight after a decision, and the dashboard opens with a Waiting for review panel.
+- Administrators view and export attendance but no longer change it. Only the trip's driver marks students Present or Absent.
+- Students and drivers can be disapproved, approved again or deleted. Deleting a student removes their attendance records with the account. A driver who has run trips is kept for the attendance history, and a driver whose route has riders keeps it until the students move.
+- Each driver is given a bus: the first free bus in service when their account is approved. Drivers who are disapproved or deleted give up their bus, and drivers still waiting get one as soon as a bus is free. The Drivers page shows each driver's bus and route and lets the office change the bus, and the Buses page shows each bus's driver. Buses cannot be deleted.
+- The driver dashboard shows the driver's bus and route approval.
+
 ## Driver schedules and trips with office approval
 
 - Drivers request their own schedules on a new Schedules page: a morning run from home to Air University or an evening run back home, a departure time and operating days. The arrival is worked out from the route plan. A request that was not approved can be changed and sent again, or withdrawn.

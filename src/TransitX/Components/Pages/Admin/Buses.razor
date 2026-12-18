@@ -98,12 +98,13 @@
             <div class="table-responsive" role="region" tabindex="0" aria-label="Bus records">
                 <table class="table portal-table">
                     <thead><tr><th scope="col">Registration</th><th scope="col">Model</th><th scope="col">Capacity</th>
-                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <th scope="col">Driver</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                         @foreach (var bus in Page.Items)
                         {
                             <tr @key="bus.Id">
-                                <th scope="row">@bus.Registration</th><td>@bus.Model</td><td>@bus.Capacity</td><td><RecordStatus Status="bus.Status" /></td>
+                                <th scope="row">@bus.Registration</th><td>@bus.Model</td><td>@bus.Capacity</td>
+                                    <td>@(bus.Driver ?? (bus.Status == TransitX.Models.BusStatus.Active ? "Free" : "–"))</td><td><RecordStatus Status="bus.Status" /></td>
                                 <td class="table-actions">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Busy"
                                             @onclick="() => EditAsync(bus.Id)">View and edit</button>

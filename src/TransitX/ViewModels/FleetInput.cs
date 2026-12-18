@@ -8,8 +8,8 @@ public sealed class DriverInput : ContactInput
     public int Id { get; init; }
     [Required, StringLength(50)] public string LicenseNumber { get; set; } = "";
 
-    /// <summary>The route the driver looks after and may plan on the map; 0 for none.</summary>
-    public int RouteId { get; set; }
+    /// <summary>The bus the driver drives; 0 for none. Drivers plan their own route, so the office does not assign one.</summary>
+    public int BusId { get; set; }
 }
 
 public sealed class BusInput

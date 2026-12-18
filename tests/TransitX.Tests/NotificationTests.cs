@@ -117,7 +117,7 @@ public sealed class NotificationTests(WebApplicationFactory<Program> application
             [
                 new(rider.Id, AttendanceStatus.Unmarked, AttendanceStatus.Present),
                 new(quiet.Id, AttendanceStatus.Unmarked, AttendanceStatus.Absent)
-            ], false));
+            ]));
             Assert.Equal("Marked Present", (await LatestAsync(riderPrincipal)).Title);
             var absentNotice = await LatestAsync(quietPrincipal);
             Assert.Equal(("Marked Absent", "/student/attendance"), (absentNotice.Title, absentNotice.Link));

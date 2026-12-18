@@ -143,6 +143,29 @@ public sealed class StudentManagement(
         var result = await users.UpdateSecurityStampAsync(student.User);
         return result.Errors.Select(error => error.Description).ToArray();
     }
+
+    /// <summary>Deletes a student's account with their boarding-list entries, attendance and signup request.</summary>
+    public async Task<IReadOnlyList<string>> DeleteAsync(int id)
+    {
+        await access.RequireRoleAsync(PortalRoles.Admin);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var student = await db.Students.Include(record => record.User).SingleOrDefaultAsync(record => record.Id == id);
+        if (student is null) return ["The student record could not be found."];
+
+        await db.Attendance.Where(record => record.StudentId == id).ExecuteDeleteAsync();
+        await db.TripStudents.Where(entry => entry.StudentId == id).ExecuteDeleteAsync();
+        await db.RegistrationRequests.Where(request => request.UserId == student.UserId).ExecuteDeleteAsync();
+        var user = student.User;
+        db.Students.Remove(student);
+        await db.SaveChangesAsync();
+        var removed = await users.DeleteAsync(user);
+        if (!removed.Succeeded) return removed.Errors.Select(error => error.Description).ToArray();
+        await transaction.CommitAsync();
+        return [];
+    }
 }
 
 public sealed record StudentRow(int Id, string RegistrationNumber, string FullName, string Department, int Semester,

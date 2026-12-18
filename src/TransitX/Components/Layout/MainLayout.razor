@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @using TransitX.Services
 @inject NotificationService NotificationFeed
+@inject ReviewQueue ReviewFeed
 
 <AuthorizeView>
     <Authorized>
@@ -25,13 +26,13 @@
                         {
                             case "admin":
                                 <NavLink href="/admin" Match="NavLinkMatch.All"><Icon Name="dashboard" /> Dashboard</NavLink>
-                                <NavLink href="/admin/registrations"><Icon Name="user-plus" /> Signup requests</NavLink>
+                                <NavLink href="/admin/registrations"><Icon Name="user-plus" /> Signup requests <ReviewCount Key="signups" Count="@(Reviews?.Signups ?? 0)" /></NavLink>
                                 <NavLink href="/admin/students"><Icon Name="student" /> Students</NavLink>
                                 <NavLink href="/admin/drivers"><Icon Name="steering" /> Drivers</NavLink>
                                 <NavLink href="/admin/buses"><Icon Name="bus" /> Buses</NavLink>
-                                <NavLink href="/admin/routes"><Icon Name="route" /> Routes</NavLink>
-                                <NavLink href="/admin/schedules"><Icon Name="calendar" /> Schedules</NavLink>
-                                <NavLink href="/admin/trips"><Icon Name="trips" /> Trips</NavLink>
+                                <NavLink href="/admin/routes"><Icon Name="route" /> Routes <ReviewCount Key="routes" Count="@(Reviews?.Routes ?? 0)" /></NavLink>
+                                <NavLink href="/admin/schedules"><Icon Name="calendar" /> Schedules <ReviewCount Key="schedules" Count="@(Reviews?.Schedules ?? 0)" /></NavLink>
+                                <NavLink href="/admin/trips"><Icon Name="trips" /> Trips <ReviewCount Key="trips" Count="@(Reviews?.Trips ?? 0)" /></NavLink>
                                 <NavLink href="/admin/attendance"><Icon Name="attendance" /> Attendance</NavLink>
                                 <NavLink href="/admin/announcements"><Icon Name="megaphone" /> Announcements</NavLink>
                                 break;
@@ -134,12 +135,15 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private NotificationSummary? Summary { get; set; }
+    private ReviewCounts? Reviews { get; set; }
     private int Unread => Summary?.Unread ?? 0;
 
     protected override async Task OnInitializedAsync()
     {
         if (AuthenticationState is null) return;
         var user = (await AuthenticationState).User;
-        if (user.Identity?.IsAuthenticated == true) Summary = await NotificationFeed.GetSummaryAsync(user);
+        if (user.Identity?.IsAuthenticated != true) return;
+        Summary = await NotificationFeed.GetSummaryAsync(user);
+        if (user.IsInRole(PortalRoles.Admin)) Reviews = await ReviewFeed.GetAsync(user);
     }
 }

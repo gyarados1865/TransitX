@@ -129,6 +129,19 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
             Assert.Contains(">Approve</button>", schedules);
             Assert.DoesNotContain("Add schedule", schedules);
             Assert.DoesNotContain("Save schedule", schedules);
+            Assert.Matches("data-review-count=\"schedules\"[^>]*>[1-9]", schedules);
+
+            using var summary = System.Text.Json.JsonDocument.Parse(await admin.Client.GetStringAsync("/account/notifications/summary"));
+            Assert.True(summary.RootElement.GetProperty("reviews").GetProperty("schedules").GetInt32() >= 1);
+            var dashboard = await admin.Client.GetStringAsync("/admin");
+            Assert.Contains("Waiting for review", dashboard);
+
+            var drivers = await admin.Client.GetStringAsync("/admin/drivers");
+            Assert.Contains("<th scope=\"col\">Bus</th>", drivers);
+            Assert.DoesNotContain("Assigned route", drivers);
+            var buses = await admin.Client.GetStringAsync("/admin/buses");
+            Assert.Contains("<th scope=\"col\">Driver</th>", buses);
+            Assert.DoesNotContain(">Delete<", buses);
 
             var trips = await admin.Client.GetStringAsync("/admin/trips");
             Assert.Contains("Trip requests and history", trips);

@@ -93,15 +93,20 @@ public static class AccountEndpoints
     {
         var notifications = app.MapGroup("/account/notifications").RequireAuthorization();
 
-        // Polled by js/site.js to keep the bell current between page loads.
-        notifications.MapGet("/summary", async (HttpContext context, NotificationService service, TransportClock clock) =>
+        // Polled by js/site.js to keep the bell, and an administrator's review counts, current between page loads.
+        notifications.MapGet("/summary", async (HttpContext context, NotificationService service, ReviewQueue queue, TransportClock clock) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             var summary = await service.GetSummaryAsync(context.User);
+            var reviews = await queue.GetAsync(context.User);
             var now = clock.Now;
             return Results.Json(new
             {
                 unread = summary.Unread,
+                reviews = reviews is null ? null : new
+                {
+                    signups = reviews.Signups, routes = reviews.Routes, schedules = reviews.Schedules, trips = reviews.Trips
+                },
                 items = summary.Latest.Select(item => new
                 {
                     id = item.Id,

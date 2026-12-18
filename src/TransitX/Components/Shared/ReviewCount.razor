@@ -1,0 +1,9 @@
+@* The number of requests waiting in one admin review list, kept current by js/site.js. Hidden at zero. *@
+<span class="portal-nav-badge" data-review-count="@Key" hidden="@(Count == 0)"
+      title="@($"{Count} waiting for review")">@NotificationBell.Count(Count)</span>
+
+@code {
+    /// <summary>signups, routes, schedules or trips: the field of the summary endpoint's reviews object.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+    [Parameter] public int Count { get; set; }
+}

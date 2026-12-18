@@ -10,7 +10,7 @@
     <PageHeader Title="Administrator dashboard" Description="Monitor transport activity, route coverage and attendance." Featured="true">
         <Actions>
             <div class="heading-actions">
-                <a class="btn btn-outline-primary" href="/admin/trips">Manage trips</a>
+                <a class="btn btn-outline-primary" href="/admin/trips">Review trips</a>
                 <a class="btn btn-primary" href="/admin/registrations">Review signups</a>
             </div>
         </Actions>
@@ -26,6 +26,20 @@
     }
     else
     {
+        <section class="portal-panel review-queue" aria-labelledby="review-queue-heading">
+            <h2 id="review-queue-heading">Waiting for review</h2>
+            @if (Data.Reviews.Total == 0)
+            {
+                <p class="text-secondary mb-0">Nothing is waiting. New signups and driver requests appear here.</p>
+            }
+            <ul class="review-queue-list">
+                @foreach (var (label, href, count) in ReviewItems(Data.Reviews))
+                {
+                    <li><a href="@href" class="@(count > 0 ? "has-waiting" : null)"><span>@label</span><strong>@count</strong></a></li>
+                }
+            </ul>
+        </section>
+
         <dl class="metric-grid" aria-label="Transport overview">
             <MetricCard Label="Active students" Value="Data.Students" Symbol="◎" Tone="teal" />
             <MetricCard Label="Active drivers" Value="Data.Drivers" Symbol="↗" Tone="blue" />
@@ -110,6 +124,14 @@
 </main>
 
 @code {
+    private static (string Label, string Href, int Count)[] ReviewItems(ReviewCounts counts) =>
+    [
+        ("Signup requests", "/admin/registrations", counts.Signups),
+        ("Routes", "/admin/routes", counts.Routes),
+        ("Schedules", "/admin/schedules", counts.Schedules),
+        ("Trips", "/admin/trips", counts.Trips)
+    ];
+
     private AdminDashboardData? Data { get; set; }
     private string? Error { get; set; }
 

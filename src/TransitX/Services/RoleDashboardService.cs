@@ -13,10 +13,16 @@ public sealed class RoleDashboardService(
         var user = await access.RequireRoleAsync(PortalRoles.Driver);
         await using var db = await contexts.CreateDbContextAsync();
         var driver = await db.Drivers.AsNoTracking().Where(driver => driver.UserId == user && driver.IsActive)
-            .Select(driver => new { driver.Id, driver.User.FullName, driver.LicenseNumber }).SingleOrDefaultAsync();
+            .Select(driver => new
+            {
+                driver.Id, driver.User.FullName, driver.LicenseNumber,
+                Bus = driver.Bus == null ? null : driver.Bus.RegistrationNumber,
+                Route = driver.Route == null ? null : driver.Route.RouteName,
+                RouteApproval = driver.Route == null ? (ApprovalStatus?)null : driver.Route.Approval
+            }).SingleOrDefaultAsync();
         if (driver is null) return null;
         var trips = await GetTripsAsync(db.Trips.AsNoTracking().Where(trip => trip.DriverId == driver.Id && trip.Approval == ApprovalStatus.Approved));
-        return new(driver.FullName, driver.LicenseNumber, trips);
+        return new(driver.FullName, driver.LicenseNumber, trips) { Bus = driver.Bus, Route = driver.Route, RouteApproval = driver.RouteApproval };
     }
 
     public async Task<StudentDashboardData?> GetStudentAsync()
@@ -106,7 +112,12 @@ public sealed class RoleDashboardService(
 }
 
 public sealed record DashboardTrips(TripRow? Current, TripRow? Upcoming, TripRow? Recent);
-public sealed record DriverDashboardData(string Name, string LicenseNumber, DashboardTrips Trips);
+public sealed record DriverDashboardData(string Name, string LicenseNumber, DashboardTrips Trips)
+{
+    public string? Bus { get; init; }
+    public string? Route { get; init; }
+    public ApprovalStatus? RouteApproval { get; init; }
+}
 public sealed record StudentProfile(string Name, string Registration, string Email, string? Phone, string Department,
     int Semester, int RouteId, string Route, string Start, string End, bool ActiveRoute);
 public sealed record StudentStop(int Order, string Name, string? Location);

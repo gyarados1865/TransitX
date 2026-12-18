@@ -83,6 +83,11 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
             Assert.Equal(1, await db.Notifications.CountAsync(notice => notice.Title == "Schedule waiting for approval" &&
                 notice.Body.Contains(token) && notice.Body.Contains("evening") && notice.UserId == officeUser));
 
+            // The counts beside the admin menu include the requests, and only administrators get them.
+            var queue = new ReviewQueue(session.Contexts, application.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Identity.IdentityOptions>>());
+            Assert.True((await queue.GetAsync(session.Principal))!.Schedules >= 2);
+            Assert.Null(await queue.GetAsync(await session.PrincipalForAsync(first.User)));
+
             // The office decides; drivers cannot.
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => schedules.ApproveAsync(morning.Id));
             var waiting = await officeSchedules.ListAsync(route.Id, ApprovalStatus.Pending, 1);

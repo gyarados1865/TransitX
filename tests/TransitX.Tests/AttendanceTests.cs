@@ -74,16 +74,16 @@ public sealed class AttendanceTests(WebApplicationFactory<Program> application) 
             Assert.Equal(2, preview.Students.Count);
             var present = new AttendanceMark(first.Id, AttendanceStatus.Unmarked, AttendanceStatus.Present);
             var absent = new AttendanceMark(second.Id, AttendanceStatus.Unmarked, AttendanceStatus.Absent);
-            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent], false));
+            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent]));
             Assert.Empty(await new TripManagement(driverAccess, session.Contexts,
                 application.Services.GetRequiredService<TransportClock>()).StartAsync(trip.Id));
 
             await db.Students.Where(student => student.Id == first.Id).ExecuteUpdateAsync(update => update.SetProperty(student => student.RouteId, otherRoute.Id));
             await db.Students.Where(student => student.Id == outsider.Id).ExecuteUpdateAsync(update => update.SetProperty(student => student.RouteId, route.Id));
-            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, present], false));
-            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent with { StudentId = outsider.Id }], false));
-            Assert.Empty(await recording.SaveAsync(trip.Id, [present, absent], false));
-            Assert.Empty(await recording.SaveAsync(trip.Id, [present, absent], false));
+            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, present]));
+            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent with { StudentId = outsider.Id }]));
+            Assert.Empty(await recording.SaveAsync(trip.Id, [present, absent]));
+            Assert.Empty(await recording.SaveAsync(trip.Id, [present, absent]));
             Assert.Equal(2, await db.Attendance.CountAsync(record => record.TripId == trip.Id));
 
             var firstHistory = new AttendanceService(await session.AccessForAsync(first.User), session.Contexts);
@@ -94,8 +94,13 @@ public sealed class AttendanceTests(WebApplicationFactory<Program> application) 
             Assert.Empty((await outsiderHistory.GetStudentHistoryAsync(1)).History.Items);
 
             var correction = present with { OriginalStatus = AttendanceStatus.Present, Status = AttendanceStatus.Absent };
-            Assert.Empty(await administrator.SaveAsync(trip.Id, [correction, absent], true));
-            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent], false));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administrator.SaveAsync(trip.Id, [correction, absent]));
+            var officeView = await administrator.GetSheetAsync(trip.Id, true);
+            Assert.NotNull(officeView);
+            Assert.False(officeView.CanEdit);
+            Assert.Equal(2, officeView.Students.Count);
+            Assert.Empty(await recording.SaveAsync(trip.Id, [correction, absent]));
+            Assert.NotEmpty(await recording.SaveAsync(trip.Id, [present, absent]));
             Assert.Equal(0m, (await firstHistory.GetStudentHistoryAsync(1)).Rate);
         }
         finally

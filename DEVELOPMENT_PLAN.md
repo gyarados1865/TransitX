@@ -22,7 +22,7 @@ The requirements update moves planning to drivers and review to the office, deli
 | --- | --- | --- |
 | Driver routes (done) | Approval states on routes, schedules and trips. Drivers create one route, set their home and stops, and submit it. The office approves, disapproves or deletes routes and no longer edits them. | Route workflow, timetable and HTTP page tests. Browser check of the driver route. |
 | Driver schedules and trips (done) | Drivers request morning and evening schedules and trips on their approved route with their bus. The office approves, disapproves or deletes them, and only approved trips run. | Approval, overlap and visibility tests. |
-| Office review | Request counts beside the admin menu, deletion of students, drivers and routes without history, view-only attendance with export, and a bus assigned when a driver is approved. | Service and HTTP page tests. |
+| Office review (done) | Request counts beside the admin menu, deletion of students, drivers and routes without history, view-only attendance with export, and a bus assigned when a driver is approved. | Service and HTTP page tests. |
 | Student home at signup | Students pin their home when they apply, and approval assigns the nearest stop on an approved route. | Signup and approval tests, browser check of the signup map. |
 
 | Milestone | Work | Verification |
