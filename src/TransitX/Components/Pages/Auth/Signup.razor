@@ -1,12 +1,15 @@
 @page "/signup/{PortalSlug}"
 @layout Layout.PublicLayout
 @attribute [AllowAnonymous]
+@using System.Globalization
+@using Microsoft.Extensions.Options
 @using Npgsql
 @using TransitX.Services
 @using TransitX.ViewModels
 @inject RegistrationService Registrations
 @inject NavigationManager Navigation
 @inject ILogger<Signup> Logger
+@inject IOptions<CampusOptions> CampusSettings
 
 <PageTitle>@Heading | TransitX</PageTitle>
 
@@ -54,6 +57,24 @@
                             <div><label for="signup-semester">Semester</label>
                                 <InputNumber id="signup-semester" min="1" required @bind-Value="Input.Semester" /></div>
                         </div>
+                        <fieldset class="home-picker-field" data-home-field>
+                            <legend>Your home</legend>
+                            <p id="signup-home-help" class="signup-field-help">
+                                Pin where you live. Only you and the transport office see it, and it gives you the nearest stop on a route.
+                            </p>
+                            <div class="home-picker-map" data-home-picker role="application" aria-label="Map to pin your home"
+                                 aria-describedby="signup-home-help"
+                                 data-module="@("/" + Assets["js/route-map.js"])" data-leaflet="@("/" + Assets["lib/leaflet/leaflet.js"])"
+                                 data-campus-name="@Campus.Name" data-campus-lat="@Number(Campus.Latitude)" data-campus-lng="@Number(Campus.Longitude)"
+                                 data-radius-km="@Number(Campus.ServiceRadiusKm)" data-lat-input="Input.HomeLatitude" data-lng-input="Input.HomeLongitude"></div>
+                            <div class="home-picker-actions">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-home-locate>Use my location</button>
+                                <span data-home-status role="status">Loading the map…</span>
+                            </div>
+                            <noscript><p class="signup-field-help">Turn on JavaScript to pin your home on the map.</p></noscript>
+                            <input type="hidden" name="Input.HomeLatitude" value="@Number(Input.HomeLatitude)" />
+                            <input type="hidden" name="Input.HomeLongitude" value="@Number(Input.HomeLongitude)" />
+                        </fieldset>
                     }
                     else
                     {
@@ -78,7 +99,7 @@
                     <li>The transport office verifies your details.</li>
                     @if (Portal?.Role is not PortalRoles.Driver)
                     {
-                        <li>Students receive a route assignment during approval.</li>
+                        <li>Students are given the stop nearest their home on a route in service.</li>
                     }
                     <li>Use your chosen email and password to sign in once approved.</li>
                 </ol>
@@ -94,6 +115,8 @@
     private PortalEntry? Portal => PortalDirectory.Find(PortalSlug) is { SignupPath: not null } entry ? entry : null;
     private string Heading => Portal is { } portal ? $"{portal.Name} signup" : "Create your account";
     private IReadOnlyList<string> Errors { get; set; } = [];
+    private CampusOptions Campus => CampusSettings.Value;
+    private static string? Number(double? value) => value?.ToString("0.######", CultureInfo.InvariantCulture);
 
     protected override void OnInitialized()
     {

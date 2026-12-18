@@ -37,6 +37,17 @@
             }
         });
 
+        // Home pickers on plain forms (student signup) load the map module on demand.
+        document.querySelectorAll("[data-home-picker]:not([data-picker-ready])").forEach(element => {
+            element.setAttribute("data-picker-ready", "");
+            import(element.dataset.module)
+                .then(module => module.picker(element, element.dataset.leaflet))
+                .catch(() => {
+                    const status = element.closest("[data-home-field]")?.querySelector("[data-home-status]");
+                    if (status) status.textContent = "The map could not load. Check your connection and reload the page.";
+                });
+        });
+
         if (!observer || reducedMotion.matches) {
             root.classList.remove("js-reveal");
             return;

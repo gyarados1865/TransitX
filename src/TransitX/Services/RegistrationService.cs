@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using TransitX.Authorization;
 using TransitX.Data;
@@ -8,7 +9,7 @@ using TransitX.ViewModels;
 
 namespace TransitX.Services;
 
-public sealed class RegistrationService(PortalAccess access, IServiceScopeFactory scopes)
+public sealed class RegistrationService(PortalAccess access, IServiceScopeFactory scopes, IOptions<CampusOptions> campus)
 {
     public async Task<IReadOnlyList<string>> SubmitAsync(string role, RegistrationInput input)
     {
@@ -21,6 +22,18 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
                 : ["Enter a driver license number on the Driver portal."];
         }
 
+        var isStudent = role == PortalRoles.Student;
+        if (isStudent)
+        {
+            if (input.HomeLatitude is not double latitude || input.HomeLongitude is not double longitude)
+            {
+                return ["Pin your home on the map so we can find your nearest stop."];
+            }
+
+            var placed = RouteMapService.CheckPoint(campus.Value, latitude, longitude);
+            if (placed.Count > 0) return placed;
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -31,7 +44,6 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
         {
             FullName = input.FullName.Trim(), UserName = email, Email = email, PhoneNumber = input.Phone, IsActive = false
         };
-        var isStudent = role == PortalRoles.Student;
 
         try
         {
@@ -50,7 +62,9 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
                 Role = role,
                 Identifier = (isStudent ? input.RegistrationNumber! : input.LicenseNumber!).Trim().ToUpperInvariant(),
                 Department = isStudent ? input.Department!.Trim() : null,
-                Semester = isStudent ? input.Semester : null
+                Semester = isStudent ? input.Semester : null,
+                HomeLatitude = isStudent ? Math.Round(input.HomeLatitude!.Value, 6) : null,
+                HomeLongitude = isStudent ? Math.Round(input.HomeLongitude!.Value, 6) : null
             });
             var roleName = role.ToLowerInvariant();
             await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Account,
@@ -74,11 +88,29 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
         return await db.RegistrationRequests.AsNoTracking().Where(row => row.ApprovedAt == null)
             .OrderBy(row => row.SubmittedAt).ThenBy(row => row.Id)
             .Select(row => new PendingRegistration(row.Id, row.Role, row.User.FullName, row.User.Email!,
-                row.User.PhoneNumber, row.Identifier, row.Department, row.Semester, row.SubmittedAt))
+                row.User.PhoneNumber, row.Identifier, row.Department, row.Semester, row.SubmittedAt)
+            {
+                HasHome = row.HomeLatitude != null
+            })
             .GetPageAsync(page);
     }
 
-    public Task<IReadOnlyList<string>> ApproveAsync(int id, int routeId) => ReviewAsync(id, routeId, approve: true);
+    /// <summary>The stop a student applicant would be given now: the nearest placed stop on a route in service.</summary>
+    public async Task<StopMatch?> PreviewStopAsync(int id)
+    {
+        await access.RequireRoleAsync(PortalRoles.Admin);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var home = await db.RegistrationRequests.AsNoTracking().Where(row => row.Id == id && row.HomeLatitude != null)
+            .Select(row => new { Latitude = row.HomeLatitude!.Value, Longitude = row.HomeLongitude!.Value }).SingleOrDefaultAsync();
+        return home is null ? null : await RouteMapService.NearestServedStopAsync(db, home.Latitude, home.Longitude);
+    }
+
+    /// <summary>
+    /// Approves an applicant. A student with a home pin is put on the route of their nearest stop; the route is needed only
+    /// for an older request made before signup asked for a home.
+    /// </summary>
+    public Task<IReadOnlyList<string>> ApproveAsync(int id, int routeId = 0) => ReviewAsync(id, routeId, approve: true);
 
     public Task<IReadOnlyList<string>> DeclineAsync(int id) => ReviewAsync(id, 0, approve: false);
 
@@ -110,8 +142,16 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             return [];
         }
 
+        StopMatch? stop = null;
         if (request.Role == PortalRoles.Student)
         {
+            if (request.HomeLatitude is double latitude && request.HomeLongitude is double longitude)
+            {
+                stop = await RouteMapService.NearestServedStopAsync(db, latitude, longitude);
+                if (stop is null) return ["No route in service has stops yet. Approve the student once a driver's route is approved."];
+                routeId = stop.RouteId;
+            }
+
             if (routeId < 1) return ["Assign an active route before approving the student."];
             await TransportLocks.RouteAsync(db, routeId);
             if (!await db.Routes.AnyAsync(route => route.Id == routeId && route.IsActive))
@@ -140,9 +180,20 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             }
             else
             {
-                AccountProvisioning.AddStudentProfile(db, request.UserId, request.Identifier,
+                var student = AccountProvisioning.AddStudentProfile(db, request.UserId, request.Identifier,
                     request.Department!, request.Semester!.Value, routeId);
-                welcome = "Your student account was approved. Pin your home on My route to get your nearest stop.";
+                if (stop is not null)
+                {
+                    student.HomeLatitude = request.HomeLatitude;
+                    student.HomeLongitude = request.HomeLongitude;
+                    student.StopId = stop.StopId;
+                    welcome = $"Your student account was approved. You ride {stop.Route} from {stop.Stop}, {stop.Walk} from your home. " +
+                        "Open My route for pickup times.";
+                }
+                else
+                {
+                    welcome = "Your student account was approved. Pin your home on My route to get your nearest stop.";
+                }
             }
 
             await NotificationService.QueueAsync(db, [request.UserId], NotificationKinds.Account, "Welcome to TransitX", welcome,
@@ -162,4 +213,8 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
 }
 
 public sealed record PendingRegistration(int Id, string Role, string Name, string Email, string? Phone,
-    string Identifier, string? Department, int? Semester, DateTimeOffset SubmittedAt);
+    string Identifier, string? Department, int? Semester, DateTimeOffset SubmittedAt)
+{
+    /// <summary>False only for student requests made before signup asked for a home pin.</summary>
+    public bool HasHome { get; init; }
+}

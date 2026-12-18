@@ -1,5 +1,10 @@
 # Changelog
 
+## Student home at signup
+
+- Student signup has a map: students pin their home by clicking, dragging the pin or using their device's location. The pin must be within the service area, and only the student and the transport office see it.
+- Approving a student puts them on the route of the stop nearest their home, among the routes in service, and sets that stop. The review panel shows the stop and how far it is before the office approves, and the welcome notice tells the student their route and stop. The office no longer chooses a route, except for older requests made before signup asked for a home.
+
 ## Admin review counts, view-only attendance and deletions
 
 - The admin menu shows how many signups, routes, schedules and trips wait for review beside each link, like the notification count. The counts refresh every 45 seconds and straight after a decision, and the dashboard opens with a Waiting for review panel.

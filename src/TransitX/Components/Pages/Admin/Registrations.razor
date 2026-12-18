@@ -9,7 +9,7 @@
 <PageTitle>Signup requests | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Signup requests" Description="Review student and driver details before granting portal access." Featured="true" />
+    <PageHeader Title="Signup requests" Description="Review student and driver details before granting portal access. Students are put on the route of the stop nearest their home, and drivers are given a free bus." Featured="true" />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
 
     @if (Selected is { } request)
@@ -31,8 +31,23 @@
                 }
             </dl>
             <p class="text-secondary">Verify the applicant’s email and @(request.Role == PortalRoles.Student ? "registration number" : "license number") before approving.</p>
-            @if (request.Role == PortalRoles.Student)
+            @if (request.Role == PortalRoles.Student && request.HasHome)
             {
+                <div class="nearest-stop-preview" role="status">
+                    <Icon Name="map" Size="20" />
+                    @if (Nearest is { } stop)
+                    {
+                        <p><strong>@stop.Stop</strong> on @stop.Route is the nearest stop, @stop.Walk from the student's home pin. Approving puts the student on this route.</p>
+                    }
+                    else
+                    {
+                        <p>No route in service has stops yet. You can approve this student once a driver's route is approved.</p>
+                    }
+                </div>
+            }
+            else if (request.Role == PortalRoles.Student)
+            {
+                <p class="text-secondary">This request was made before signup asked for a home pin, so choose the student's route.</p>
                 <div class="signup-route-picker">
                     <label for="approval-route" class="form-label">Assigned route</label>
                     <select id="approval-route" class="form-select" @bind="RouteId" disabled="@Busy">
@@ -50,7 +65,7 @@
             }
             <div class="entry-access-actions mt-3">
                 <button type="button" class="btn btn-primary" @onclick="ApproveAsync"
-                        disabled="@(Busy || (request.Role == PortalRoles.Student && RouteId == 0))">Approve account</button>
+                        disabled="@(Busy || !CanApprove(request))">Approve account</button>
                 <ConfirmButton Label="Decline request" Prompt="Decline and remove this pending application?" Confirmed="DeclineAsync" Disabled="Busy" />
                 <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => Selected = null" disabled="@Busy">Close review</button>
             </div>
@@ -95,6 +110,10 @@
     private PendingRegistration? Selected { get; set; }
     private IReadOnlyList<AccountProvisioning.RouteOption> Routes { get; set; } = [];
     private int RouteId { get; set; }
+    private StopMatch? Nearest { get; set; }
+
+    private bool CanApprove(PendingRegistration request) => request.Role != PortalRoles.Student ||
+        (request.HasHome ? Nearest is not null : RouteId != 0);
 
     protected override Task OnInitializedAsync() => LoadAsync(1);
 
@@ -104,7 +123,9 @@
     {
         Notice = null;
         RouteId = 0;
-        Routes = request.Role == PortalRoles.Student ? await Accounts.GetRoutesAsync() : [];
+        var student = request.Role == PortalRoles.Student;
+        Nearest = student && request.HasHome ? await RegistrationService.PreviewStopAsync(request.Id) : null;
+        Routes = student && !request.HasHome ? await Accounts.GetRoutesAsync() : [];
         Selected = request;
     });
 

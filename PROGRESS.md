@@ -194,3 +194,9 @@
 - One run of the new deletion test failed during cleanup and left a test bus, a test driver, a test route and its temporary administrator in the development database. The test now clears its tracked rows before cleanup, and the leftovers were removed. The database again holds only the two real buses, held by Ahmed and Hamza.
 - All 107 tests pass. Ahmed's dashboard shows his bus and approved route in the browser.
 
+## Student home at signup
+
+- `Signup.razor` stays a plain server-rendered form. `site.js` finds the `[data-home-picker]` map, also after enhanced navigation, and loads `route-map.js`, whose new `picker` export places the pin and writes it to hidden `Input.HomeLatitude` and `Input.HomeLongitude` fields. The server checks the pin again with the same service-area rule as the route maps.
+- `RegistrationService` stores the pin on the request, previews the nearest stop for the office, and on approval assigns the student's route, stop and home from the nearest placed stop on any route in service.
+- The signup test now covers a missing pin, a pin outside the service area, the stored pin, the stop preview, approval onto the nearest stop's route, and the welcome notice. All 107 tests pass. In the browser, the signup map loaded on campus, a click placed the pin and filled the hidden fields, and the map started again after switching between the Student and Driver signup pages. No signup was submitted on the shared database.
+

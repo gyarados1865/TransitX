@@ -87,7 +87,7 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
     internal static Driver AddDriverProfile(ApplicationDbContext db, string userId, string licenseNumber) =>
         db.Drivers.Add(new Driver { UserId = userId, LicenseNumber = licenseNumber.Trim().ToUpperInvariant() }).Entity;
 
-    internal static void AddStudentProfile(ApplicationDbContext db, string userId, string registrationNumber,
+    internal static Student AddStudentProfile(ApplicationDbContext db, string userId, string registrationNumber,
         string department, int semester, int routeId) => db.Students.Add(new Student
     {
         UserId = userId,
@@ -95,7 +95,7 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
         Department = department.Trim(),
         Semester = semester,
         RouteId = routeId
-    });
+    }).Entity;
 
     public sealed record RouteOption(int Id, string Name);
 }

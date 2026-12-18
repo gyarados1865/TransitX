@@ -22,6 +22,10 @@ public sealed class RegistrationInput : ContactInput
 
     public int? Semester { get; set; }
 
+    /// <summary>A student's home pin, chosen on the signup map. Approval gives them the nearest stop to it.</summary>
+    public double? HomeLatitude { get; set; }
+    public double? HomeLongitude { get; set; }
+
     public bool HasProfileFor(string role) => role switch
     {
         PortalRoles.Student => !string.IsNullOrWhiteSpace(RegistrationNumber) &&

@@ -1513,3 +1513,20 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .review-queue-list a:hover, .review-queue-list a:focus-visible { border-color: var(--tx-amber); }
 .review-queue-list strong { font-size: 1.35rem; color: var(--portal-muted); }
 .review-queue-list a.has-waiting strong { color: var(--tx-amber); }
+.nearest-stop-preview {
+    display: flex;
+    gap: .7rem;
+    align-items: flex-start;
+    padding: .8rem 1rem;
+    border: 1px solid var(--portal-line);
+    border-radius: .9rem;
+    background: var(--tx-surface-2);
+}
+.nearest-stop-preview p { margin: 0; }
+.nearest-stop-preview svg { flex: none; margin-top: .15rem; color: var(--tx-amber); }
+.home-picker-field { display: grid; gap: .5rem; margin: .25rem 0 .75rem; padding: 0; border: 0; }
+.home-picker-field legend { margin-bottom: .1rem; font-size: inherit; font-weight: 600; }
+.home-picker-map { height: 17rem; border: 1px solid var(--portal-line); border-radius: 1rem; overflow: hidden; }
+.home-picker-map.leaflet-container { cursor: crosshair; }
+.home-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; font-size: .88rem; }
+.home-picker-actions [data-home-status].is-error { color: var(--bs-danger, #dc3545); }

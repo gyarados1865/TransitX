@@ -568,12 +568,27 @@ public sealed class RouteMapService(
         return ValidatePoint(latitude, draft.Longitude!.Value);
     }
 
-    private IReadOnlyList<string> ValidatePoint(double latitude, double longitude)
+    private IReadOnlyList<string> ValidatePoint(double latitude, double longitude) => CheckPoint(Campus, latitude, longitude);
+
+    /// <summary>A map point must be a real position within the service radius around campus.</summary>
+    public static IReadOnlyList<string> CheckPoint(CampusOptions campus, double latitude, double longitude)
     {
         if (!Geo.IsValid(latitude, longitude)) return ["Choose a point on the map."];
-        return Geo.DistanceMeters(new(latitude, longitude), CampusPoint) > Campus.ServiceRadiusKm * 1000
-            ? [$"Choose a point within {Campus.ServiceRadiusKm:0} km of {Campus.Name}."]
+        return Geo.DistanceMeters(new(latitude, longitude), new(campus.Latitude, campus.Longitude)) > campus.ServiceRadiusKm * 1000
+            ? [$"Choose a point within {campus.ServiceRadiusKm:0} km of {campus.Name}."]
             : [];
+    }
+
+    /// <summary>The placed stop nearest a home on any route in service, or null when no such route has a placed stop.</summary>
+    internal static async Task<StopMatch?> NearestServedStopAsync(ApplicationDbContext db, double latitude, double longitude)
+    {
+        var stops = await db.RouteStops.AsNoTracking().Where(stop => stop.Route.IsActive && stop.Latitude != null && stop.Longitude != null)
+            .Select(stop => new { stop.Id, stop.StopName, stop.RouteId, stop.Route.RouteName, Latitude = stop.Latitude!.Value, Longitude = stop.Longitude!.Value })
+            .ToListAsync();
+        var home = new GeoPoint(latitude, longitude);
+        return stops.Select(stop => new StopMatch(stop.Id, stop.StopName, stop.RouteId, stop.RouteName,
+                Geo.DistanceMeters(home, new(stop.Latitude, stop.Longitude))))
+            .OrderBy(match => match.Meters).ThenBy(match => match.StopId).FirstOrDefault();
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -581,6 +596,12 @@ public sealed class RouteMapService(
     private static double Round(double value) => Math.Round(value, 6);
 
     private sealed record StopCandidate(int Id, int RouteId, string Name, string Route, GeoPoint Point);
+}
+
+/// <summary>The stop that serves a home: the nearest placed stop on a route in service, and how far it is.</summary>
+public sealed record StopMatch(int StopId, string Stop, int RouteId, string Route, double Meters)
+{
+    public string Walk => RouteMapService.Walk(Meters);
 }
 
 public sealed class StopDraft

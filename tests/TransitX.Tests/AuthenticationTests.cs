@@ -372,6 +372,9 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.DoesNotContain(other, form);
         Assert.Contains("Confirm password", form);
         Assert.NotEmpty(HiddenInput(form, "__RequestVerificationToken"));
+        // Only students pin a home on the signup map.
+        Assert.Equal(portal == "student", form.Contains("name=\"Input.HomeLatitude\""));
+        Assert.Equal(portal == "student", form.Contains("data-home-picker"));
         using var adminSignup = await client.GetAsync("/signup/admin");
         Assert.Equal(HttpStatusCode.Redirect, adminSignup.StatusCode);
         Assert.EndsWith("/#portals", adminSignup.Headers.Location?.OriginalString);
@@ -405,12 +408,16 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
     {
         await using var admin = await AdminTestSession.CreateAsync(application.Services);
         var db = admin.Database;
-        var service = new RegistrationService(admin.Access, admin.Scopes);
+        var campus = application.Services.GetRequiredService<IOptions<CampusOptions>>();
+        var service = new RegistrationService(admin.Access, admin.Scopes, campus);
         var tag = Guid.NewGuid().ToString("N");
+        // A home a little way from campus, with the test route's only stop on the same spot so it is the nearest stop.
+        var home = (Latitude: Math.Round(campus.Value.Latitude + 0.0123457, 6), Longitude: Math.Round(campus.Value.Longitude + 0.0098765, 6));
         var studentEmail = $"signup-student-{tag}@example.test";
         var driverEmail = $"signup-driver-{tag}@example.test";
         var password = $"Test!{Guid.NewGuid():N}9a";
         var route = new TransportRoute { RouteName = $"Signup route {tag}", StartPoint = "Campus", EndPoint = "Station" };
+        route.Stops.Add(new RouteStop { StopName = $"Signup stop {tag}", StopOrder = 1, Latitude = home.Latitude, Longitude = home.Longitude });
         var bus = new Bus { RegistrationNumber = $"S-{tag}", Model = "Signup test bus", Capacity = 30 };
         db.AddRange(route, bus);
         await db.SaveChangesAsync();
@@ -419,10 +426,18 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
 
         try
         {
-            using var studentSignup = await PostSignupAsync(studentClient, "student", studentEmail, password, tag);
+            // Students must pin a home within the service area.
+            using var homeless = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, null);
+            Assert.Equal(HttpStatusCode.OK, homeless.StatusCode);
+            Assert.Contains("Pin your home on the map", await homeless.Content.ReadAsStringAsync());
+            using var faraway = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, (24.86, 67.01));
+            Assert.Contains("Choose a point within", await faraway.Content.ReadAsStringAsync());
+            Assert.False(await db.Users.AnyAsync(user => user.Email == studentEmail));
+
+            using var studentSignup = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, home);
             Assert.Equal(HttpStatusCode.Redirect, studentSignup.StatusCode);
             Assert.EndsWith("/signup/student/submitted", studentSignup.Headers.Location!.OriginalString);
-            using var repeated = await PostSignupAsync(studentClient, "student", studentEmail, password + "!", tag);
+            using var repeated = await PostSignupAsync(studentClient, "student", studentEmail, password + "!", tag, home);
             Assert.Equal(studentSignup.Headers.Location, repeated.Headers.Location);
 
             var studentRequest = await FindRequestAsync(studentEmail);
@@ -436,27 +451,38 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             using var pendingLogin = await PostLoginAsync(studentClient, studentEmail, password, "/login/student");
             Assert.Equal(HttpStatusCode.OK, pendingLogin.StatusCode);
             Assert.Contains("Sign-in failed", await pendingLogin.Content.ReadAsStringAsync());
-            Assert.NotEmpty(await service.ApproveAsync(studentRequest.Id, 0));
+            Assert.Equal((home.Latitude, home.Longitude), (studentRequest.HomeLatitude, studentRequest.HomeLongitude));
+            Assert.True(Assert.Single((await service.ListPendingAsync(1)).Items, row => row.Id == studentRequest.Id).HasHome);
+            var preview = await service.PreviewStopAsync(studentRequest.Id);
+            Assert.NotNull(preview);
+            Assert.Equal((route.Id, $"Signup stop {tag}"), (preview.RouteId, preview.Stop));
+            Assert.True(preview.Meters < 1);
 
-            var approvals = await Task.WhenAll(service.ApproveAsync(studentRequest.Id, route.Id), service.ApproveAsync(studentRequest.Id, route.Id));
+            // Approval puts the student on the nearest stop's route, whatever route the office passes.
+            var approvals = await Task.WhenAll(service.ApproveAsync(studentRequest.Id), service.ApproveAsync(studentRequest.Id, 1));
             Assert.Single(approvals, result => result.Count == 0);
             Assert.Single(approvals, result => result.Count > 0);
             var reviewed = await FindRequestAsync(studentEmail);
             Assert.NotNull(reviewed.ApprovedAt);
             Assert.NotNull(reviewed.ApprovedByUserId);
             Assert.True(reviewed.User.IsActive);
-            Assert.True(await db.Students.AnyAsync(student => student.UserId == reviewed.UserId && student.RouteId == route.Id));
+            var profile = await db.Students.AsNoTracking().SingleAsync(student => student.UserId == reviewed.UserId);
+            Assert.Equal((route.Id, preview.StopId, home.Latitude, home.Longitude),
+                (profile.RouteId, profile.StopId!.Value, profile.HomeLatitude!.Value, profile.HomeLongitude!.Value));
+            Assert.Contains($"Signup stop {tag}", await db.Notifications.Where(notice => notice.UserId == reviewed.UserId &&
+                notice.Title == "Welcome to TransitX").Select(notice => notice.Body).SingleAsync());
             Assert.DoesNotContain((await service.ListPendingAsync(1)).Items, row => row.Id == studentRequest.Id);
 
             using var approvedLogin = await PostLoginAsync(studentClient, studentEmail, password, "/login/student");
             Assert.Equal(HttpStatusCode.Redirect, approvedLogin.StatusCode);
             Assert.EndsWith("/student", approvedLogin.Headers.Location!.OriginalString);
             var studentAccess = await admin.AccessForAsync(reviewed.User);
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new RegistrationService(studentAccess, admin.Scopes).ListPendingAsync(1));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new RegistrationService(studentAccess, admin.Scopes, campus).ListPendingAsync(1));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new RegistrationService(studentAccess, admin.Scopes, campus).PreviewStopAsync(studentRequest.Id));
             using var deniedQueue = await studentClient.GetAsync("/admin/registrations");
             Assert.Contains("/access-denied?", deniedQueue.Headers.Location?.OriginalString);
 
-            using var driverSignup = await PostSignupAsync(driverClient, "driver", driverEmail, password, tag);
+            using var driverSignup = await PostSignupAsync(driverClient, "driver", driverEmail, password, tag, null);
             Assert.Equal(HttpStatusCode.Redirect, driverSignup.StatusCode);
             var driverRequest = await FindRequestAsync(driverEmail);
             Assert.Equal(PortalRoles.Driver, driverRequest.Role);
@@ -464,7 +490,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             Assert.Empty(await service.DeclineAsync(driverRequest.Id));
             Assert.False(await db.Users.AnyAsync(user => user.Email == driverEmail));
 
-            using var resubmitted = await PostSignupAsync(driverClient, "driver", driverEmail, password, tag);
+            using var resubmitted = await PostSignupAsync(driverClient, "driver", driverEmail, password, tag, null);
             Assert.Equal(HttpStatusCode.Redirect, resubmitted.StatusCode);
             driverRequest = await FindRequestAsync(driverEmail);
             Assert.Empty(await service.ApproveAsync(driverRequest.Id, 0));
@@ -484,6 +510,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             await db.Students.Where(row => ids.Contains(row.UserId)).ExecuteDeleteAsync();
             await db.Drivers.Where(row => ids.Contains(row.UserId)).ExecuteDeleteAsync();
             await db.Users.Where(row => ids.Contains(row.Id)).ExecuteDeleteAsync();
+            await db.RouteStops.Where(row => row.RouteId == route.Id).ExecuteDeleteAsync();
             await db.Routes.Where(row => row.Id == route.Id).ExecuteDeleteAsync();
             await db.Buses.Where(row => row.Id == bus.Id).ExecuteDeleteAsync();
         }
@@ -492,12 +519,15 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             .Include(row => row.User).SingleAsync(row => row.User.Email == email);
     }
 
-    private static async Task<HttpResponseMessage> PostSignupAsync(HttpClient client, string role, string email, string password, string identifier)
+    private static async Task<HttpResponseMessage> PostSignupAsync(HttpClient client, string role, string email, string password, string identifier,
+        (double Latitude, double Longitude)? home)
     {
         var path = $"/signup/{role}";
         var form = await client.GetStringAsync(path);
         return await client.PostAsync(path, new FormUrlEncodedContent(
         [
+            new("Input.HomeLatitude", home?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+            new("Input.HomeLongitude", home?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
             new("__RequestVerificationToken", HiddenInput(form, "__RequestVerificationToken")),
             new("_handler", HiddenInput(form, "_handler")),
             new("Input.FullName", "Test Applicant"),

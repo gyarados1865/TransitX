@@ -157,6 +157,78 @@ export async function create(element, data, dotnet, leafletSource) {
     requestAnimationFrame(() => map.invalidateSize());
 }
 
+/**
+ * A home pin for a plain form such as signup, which has no circuit: a click, a drag or the device's location sets the pin,
+ * and its position goes into the form inputs named by data-lat-input and data-lng-input. The server checks it again.
+ */
+export async function picker(element, leafletSource) {
+    if (maps.has(element)) return;
+    await ensureLeaflet(leafletSource);
+    const form = element.closest("form") ?? document;
+    const field = element.closest("[data-home-field]") ?? element.parentElement;
+    const latInput = form.querySelector(`[name="${element.dataset.latInput}"]`);
+    const lngInput = form.querySelector(`[name="${element.dataset.lngInput}"]`);
+    const status = field.querySelector("[data-home-status]");
+    const campusName = element.dataset.campusName;
+    const campus = L.latLng(Number(element.dataset.campusLat), Number(element.dataset.campusLng));
+    const radiusKm = Number(element.dataset.radiusKm);
+
+    const map = L.map(element, { scrollWheelZoom: false });
+    L.tileLayer(tiles, { maxZoom: 19, attribution }).addTo(map);
+    L.marker(campus, { icon: campusIcon(), keyboard: false, zIndexOffset: 500 })
+        .bindPopup(`<strong>${escapeHtml(campusName)}</strong>`).addTo(map);
+    let marker = null;
+    let last = null;
+
+    const say = (text, error) => {
+        status.textContent = text;
+        status.classList.toggle("is-error", !!error);
+    };
+    const place = (lat, lng, zoom) => {
+        const point = L.latLng(Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6);
+        if (point.distanceTo(campus) > radiusKm * 1000) {
+            if (marker && last) marker.setLatLng(last);
+            say(`Choose a point within ${radiusKm} km of ${campusName}.`, true);
+            return;
+        }
+        last = point;
+        latInput.value = String(point.lat);
+        lngInput.value = String(point.lng);
+        if (!marker) {
+            marker = L.marker(point, { icon: homeIcon(), draggable: true, title: "Your home", alt: "Your home", zIndexOffset: 400 }).addTo(map);
+            marker.on("dragend", () => {
+                const moved = marker.getLatLng();
+                place(moved.lat, moved.lng, false);
+            });
+        } else {
+            marker.setLatLng(point);
+        }
+        if (zoom) map.setView(point, Math.max(map.getZoom() || 0, 15));
+        say("Home pinned. Drag the pin or click the map to move it.");
+    };
+
+    map.on("click", (event) => place(event.latlng.lat, event.latlng.lng, false));
+    map.on("focus click", () => map.scrollWheelZoom.enable());
+    map.on("blur mouseout", () => map.scrollWheelZoom.disable());
+    field.querySelector("[data-home-locate]")?.addEventListener("click", async () => {
+        say("Finding your location…");
+        const found = await locate();
+        if (found) place(found[0], found[1], true);
+        else say("Your location is unavailable. Click the map where you live instead.", true);
+    });
+
+    if (latInput.value && lngInput.value) {
+        map.setView(campus, 12);
+        place(Number(latInput.value), Number(lngInput.value), true);
+    } else {
+        map.setView(campus, 12);
+        say("Click the map where you live, or use your location.");
+    }
+
+    maps.set(element, { map });
+    requestAnimationFrame(() => map.invalidateSize());
+}
+
 export function update(element, data) {
     const state = maps.get(element);
     if (state) render(state, data);
