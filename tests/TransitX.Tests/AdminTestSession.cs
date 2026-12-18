@@ -30,6 +30,7 @@ internal sealed class AdminTestSession : IAsyncDisposable
     }
 
     public ApplicationDbContext Database { get; }
+    public string UserId => administrator.Id;
     public UserManager<ApplicationUser> Users { get; }
     public IDbContextFactory<ApplicationDbContext> Contexts { get; }
     public IServiceScopeFactory Scopes { get; }

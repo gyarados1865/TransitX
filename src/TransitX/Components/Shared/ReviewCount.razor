@@ -3,7 +3,7 @@
       title="@($"{Count} waiting for review")">@NotificationBell.Count(Count)</span>
 
 @code {
-    /// <summary>signups, routes, schedules or trips: the field of the summary endpoint's reviews object.</summary>
+    /// <summary>signups, routes, schedules, trips or buses: the field of the summary endpoint's reviews object.</summary>
     [Parameter, EditorRequired] public string Key { get; set; } = "";
     [Parameter] public int Count { get; set; }
 }

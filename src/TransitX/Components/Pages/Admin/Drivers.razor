@@ -11,7 +11,7 @@
 
 <main>
     <PageHeader Title="Drivers" Description="Drivers join through signup and appear here once approved. Each driver plans their own route and is given a bus." />
-    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    <OperationFeedback Notice="@Notice" Warning="@Warning" Errors="Errors" />
     @if (Editor is not null)
     {
         <section class="portal-panel editor-panel">
@@ -111,6 +111,7 @@
     private IReadOnlyList<BusChoice> Buses { get; set; } = [];
     private string? Search { get; set; }
     private string? Active { get; set; }
+    private string? Warning { get; set; }
 
     protected override Task OnInitializedAsync() => LoadPageAsync(1);
     private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
@@ -137,10 +138,17 @@
     private Task ChangeStatusAsync(DriverRow driver) => RunAsync(async () =>
     {
         Notice = null;
+        Warning = null;
         Errors = await DriverService.SetActiveAsync(driver.Id, !driver.IsActive);
         if (Errors.Count > 0) return;
         Notice = driver.IsActive ? $"{driver.Name} was disapproved and can no longer sign in." : $"{driver.Name} was approved again.";
         await ReadPageAsync(Page?.Page ?? 1);
+        if (!driver.IsActive && Page?.Items.FirstOrDefault(row => row.Id == driver.Id) is { Bus: null })
+        {
+            Warning = BusAssignment.NoBusWarning(driver.Name);
+        }
+
+        await RefreshCountsAsync();
     });
 
     private Task DeleteAsync(DriverRow driver) => RunAsync(async () =>

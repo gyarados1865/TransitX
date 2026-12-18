@@ -25,6 +25,16 @@ The requirements update moves planning to drivers and review to the office, deli
 | Office review (done) | Request counts beside the admin menu, deletion of students, drivers and routes without history, view-only attendance with export, and a bus assigned when a driver is approved. | Service and HTTP page tests. |
 | Student home at signup (done) | Students pin their home when they apply, and approval assigns the nearest stop on an approved route. | Signup and approval tests, browser check of the signup map. |
 
+A second update returns planning to the office and fixes the university's hours, delivered in this order:
+
+| Part | Work | Verification |
+| --- | --- | --- |
+| Bus warning (done) | Approving a driver when no bus is free warns the office on the page and in notifications, and the Buses menu counts drivers waiting for a bus. | Signup approval and fleet tests. |
+| Office plans routes | The office creates routes, places and orders stops on the map, and assigns a driver. Drivers no longer set a home or edit routes, and runs start at the first stop. | Route workflow and authorization tests. Browser check of the editor. |
+| Place search | Search for a place on the stop map and add it as a stop; a clicked point is named from its address. | Parsing, service-area and editor tests. Browser check. |
+| Fixed university hours | Morning runs reach campus at 9:00 AM and evening runs leave at 4:00 PM. Stop times are worked out from the route plan; the office assigns schedules and trips, and is told when a route cannot meet the times. | Timing, schedule and trip tests. |
+| 12-hour times | Every portal shows times as AM/PM. | Rendering tests and browser check. |
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |

@@ -29,7 +29,7 @@
                                 <NavLink href="/admin/registrations"><Icon Name="user-plus" /> Signup requests <ReviewCount Key="signups" Count="@(Reviews?.Signups ?? 0)" /></NavLink>
                                 <NavLink href="/admin/students"><Icon Name="student" /> Students</NavLink>
                                 <NavLink href="/admin/drivers"><Icon Name="steering" /> Drivers</NavLink>
-                                <NavLink href="/admin/buses"><Icon Name="bus" /> Buses</NavLink>
+                                <NavLink href="/admin/buses"><Icon Name="bus" /> Buses <ReviewCount Key="buses" Count="@(Reviews?.DriversWithoutBus ?? 0)" /></NavLink>
                                 <NavLink href="/admin/routes"><Icon Name="route" /> Routes <ReviewCount Key="routes" Count="@(Reviews?.Routes ?? 0)" /></NavLink>
                                 <NavLink href="/admin/schedules"><Icon Name="calendar" /> Schedules <ReviewCount Key="schedules" Count="@(Reviews?.Schedules ?? 0)" /></NavLink>
                                 <NavLink href="/admin/trips"><Icon Name="trips" /> Trips <ReviewCount Key="trips" Count="@(Reviews?.Trips ?? 0)" /></NavLink>

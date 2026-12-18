@@ -148,6 +148,11 @@ public sealed class DriverManagement(
         var result = await users.UpdateSecurityStampAsync(driver.User);
         if (!result.Succeeded) return result.Errors.Select(error => error.Description).ToArray();
         await BusAssignment.AssignWaitingDriversAsync(db);
+        if (active && await db.Drivers.Where(record => record.Id == id).Select(record => record.BusId).SingleAsync() is null)
+        {
+            await BusAssignment.WarnNoBusAsync(db, driver.User.FullName);
+        }
+
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return [];

@@ -29,10 +29,12 @@ public sealed class ReviewQueue(IDbContextFactory<ApplicationDbContext> contexts
         await db.RegistrationRequests.CountAsync(request => request.ApprovedAt == null),
         await db.Routes.CountAsync(route => route.Approval == ApprovalStatus.Pending),
         await db.Schedules.CountAsync(schedule => schedule.Approval == ApprovalStatus.Pending),
-        await db.Trips.CountAsync(trip => trip.Approval == ApprovalStatus.Pending && trip.Status == TripStatus.Scheduled));
+        await db.Trips.CountAsync(trip => trip.Approval == ApprovalStatus.Pending && trip.Status == TripStatus.Scheduled),
+        await db.Drivers.CountAsync(driver => driver.BusId == null && driver.IsActive && driver.User.IsActive));
 }
 
-public sealed record ReviewCounts(int Signups, int Routes, int Schedules, int Trips)
+/// <summary>Requests waiting for the office, and approved drivers who are still waiting for a bus because none is free.</summary>
+public sealed record ReviewCounts(int Signups, int Routes, int Schedules, int Trips, int DriversWithoutBus = 0)
 {
-    public int Total => Signups + Routes + Schedules + Trips;
+    public int Total => Signups + Routes + Schedules + Trips + DriversWithoutBus;
 }

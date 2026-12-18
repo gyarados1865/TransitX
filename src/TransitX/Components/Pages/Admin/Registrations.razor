@@ -10,7 +10,7 @@
 
 <main>
     <PageHeader Title="Signup requests" Description="Review student and driver details before granting portal access. Students are put on the route of the stop nearest their home, and drivers are given a free bus." Featured="true" />
-    <OperationFeedback Notice="@Notice" Errors="Errors" />
+    <OperationFeedback Notice="@Notice" Warning="@Warning" Errors="Errors" />
 
     @if (Selected is { } request)
     {
@@ -111,6 +111,7 @@
     private IReadOnlyList<AccountProvisioning.RouteOption> Routes { get; set; } = [];
     private int RouteId { get; set; }
     private StopMatch? Nearest { get; set; }
+    private string? Warning { get; set; }
 
     private bool CanApprove(PendingRegistration request) => request.Role != PortalRoles.Student ||
         (request.HasHome ? Nearest is not null : RouteId != 0);
@@ -122,6 +123,7 @@
     private Task OpenAsync(PendingRegistration request) => RunAsync(async () =>
     {
         Notice = null;
+        Warning = null;
         RouteId = 0;
         var student = request.Role == PortalRoles.Student;
         Nearest = student && request.HasHome ? await RegistrationService.PreviewStopAsync(request.Id) : null;
@@ -131,15 +133,18 @@
 
     private Task ApproveAsync() => ReviewAsync(id => RegistrationService.ApproveAsync(id, RouteId), "Account approved. The applicant can now sign in.");
 
-    private Task DeclineAsync() => ReviewAsync(RegistrationService.DeclineAsync, "Signup request declined.");
+    private Task DeclineAsync() => ReviewAsync(async id => new ApprovalResult(await RegistrationService.DeclineAsync(id), null), "Signup request declined.");
 
-    private Task ReviewAsync(Func<int, Task<IReadOnlyList<string>>> action, string message) => RunAsync(async () =>
+    private Task ReviewAsync(Func<int, Task<ApprovalResult>> action, string message) => RunAsync(async () =>
     {
         if (Selected is null) return;
         Notice = null;
-        Errors = await action(Selected.Id);
+        Warning = null;
+        var result = await action(Selected.Id);
+        Errors = result.Errors;
         if (Errors.Count != 0) return;
         Notice = message;
+        Warning = result.Warning;
         await RefreshCountsAsync();
         Selected = null;
         Page = await RegistrationService.ListPendingAsync(Page?.Page ?? 1);

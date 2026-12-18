@@ -105,7 +105,8 @@ public static class AccountEndpoints
                 unread = summary.Unread,
                 reviews = reviews is null ? null : new
                 {
-                    signups = reviews.Signups, routes = reviews.Routes, schedules = reviews.Schedules, trips = reviews.Trips
+                    signups = reviews.Signups, routes = reviews.Routes, schedules = reviews.Schedules, trips = reviews.Trips,
+                    buses = reviews.DriversWithoutBus
                 },
                 items = summary.Latest.Select(item => new
                 {

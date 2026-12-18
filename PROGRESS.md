@@ -206,3 +206,9 @@
 - Updated pages that still said the office assigns routes and buses, the landing page steps, the README walkthrough and the completion report.
 - New tests: the ordering against every permutation of seven stops, stops along a line, large random routes, the driver action on a real route plan, and every admin page loading without an error. All 116 tests pass.
 
+## Bus warning
+
+- `RegistrationService.ApproveAsync` now returns an `ApprovalResult` with a warning when no bus was free, and `BusAssignment.WarnNoBusAsync` notifies every administrator. Driver re-approval and accounts the office creates warn the same way. A unique index on `Drivers.BusId` and the `SKIP LOCKED` assignment already keep one bus to one driver.
+- `ReviewCounts` gains `DriversWithoutBus`, shown on the Buses menu, the summary endpoint and the dashboard.
+- The signup test approves a driver while the only free bus is out of service, checks the warning and the notification, then returns the bus to service and checks the driver receives it. The test now also removes the admin notifications its applicants created.
+

@@ -66,7 +66,7 @@ public sealed class AccountProvisioning(PortalAccess access, IServiceScopeFactor
             {
                 var driver = AddDriverProfile(db, user.Id, input.LicenseNumber!);
                 await db.SaveChangesAsync();
-                await BusAssignment.AssignAsync(db, driver.Id);
+                if (await BusAssignment.AssignAsync(db, driver.Id) is null) await BusAssignment.WarnNoBusAsync(db, user.FullName);
             }
             else
             {

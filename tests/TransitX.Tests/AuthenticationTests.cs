@@ -418,7 +418,8 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         var password = $"Test!{Guid.NewGuid():N}9a";
         var route = new TransportRoute { RouteName = $"Signup route {tag}", StartPoint = "Campus", EndPoint = "Station" };
         route.Stops.Add(new RouteStop { StopName = $"Signup stop {tag}", StopOrder = 1, Latitude = home.Latitude, Longitude = home.Longitude });
-        var bus = new Bus { RegistrationNumber = $"S-{tag}", Model = "Signup test bus", Capacity = 30 };
+        // The bus starts out of service, so the driver approved below finds no free bus at first.
+        var bus = new Bus { RegistrationNumber = $"S-{tag}", Model = "Signup test bus", Capacity = 30, Status = BusStatus.Maintenance };
         db.AddRange(route, bus);
         await db.SaveChangesAsync();
         using var studentClient = CreateClient();
@@ -460,8 +461,8 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
 
             // Approval puts the student on the nearest stop's route, whatever route the office passes.
             var approvals = await Task.WhenAll(service.ApproveAsync(studentRequest.Id), service.ApproveAsync(studentRequest.Id, 1));
-            Assert.Single(approvals, result => result.Count == 0);
-            Assert.Single(approvals, result => result.Count > 0);
+            Assert.Single(approvals, result => result.Errors.Count == 0 && result.Warning is null);
+            Assert.Single(approvals, result => result.Errors.Count > 0);
             var reviewed = await FindRequestAsync(studentEmail);
             Assert.NotNull(reviewed.ApprovedAt);
             Assert.NotNull(reviewed.ApprovedByUserId);
@@ -493,11 +494,27 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             using var resubmitted = await PostSignupAsync(driverClient, "driver", driverEmail, password, tag, null);
             Assert.Equal(HttpStatusCode.Redirect, resubmitted.StatusCode);
             driverRequest = await FindRequestAsync(driverEmail);
-            Assert.Empty(await service.ApproveAsync(driverRequest.Id, 0));
-            // The approved driver is given the free bus and told which one it is.
+            // With no bus free, approval works but warns the office, on the page and in every administrator's notifications.
+            var driverApproval = await service.ApproveAsync(driverRequest.Id, 0);
+            Assert.Empty(driverApproval.Errors);
+            Assert.Contains("No bus is free", driverApproval.Warning);
+            Assert.True(await db.Drivers.AnyAsync(driver => driver.UserId == driverRequest.UserId && driver.BusId == null));
+            Assert.True(await db.Notifications.AnyAsync(notice => notice.UserId == admin.UserId && notice.Title == "No bus for a driver" &&
+                notice.Body.Contains(tag)));
+            await using (var scope = application.Services.CreateAsyncScope())
+            {
+                var counts = await scope.ServiceProvider.GetRequiredService<ReviewQueue>().GetAsync(admin.Principal);
+                Assert.True(counts!.DriversWithoutBus >= 1);
+            }
+
+            // Returning the bus to service gives it to the waiting driver automatically, and tells them which one it is.
+            var buses = new BusManagement(admin.Access, admin.Contexts);
+            var busInput = await buses.FindAsync(bus.Id);
+            busInput!.Status = BusStatus.Active;
+            Assert.Empty(await buses.SaveAsync(busInput));
             Assert.True(await db.Drivers.AnyAsync(driver => driver.UserId == driverRequest.UserId && driver.BusId == bus.Id));
             Assert.Contains(bus.RegistrationNumber.ToUpperInvariant(), await db.Notifications.Where(notice => notice.UserId == driverRequest.UserId &&
-                notice.Title == "Welcome to TransitX").Select(notice => notice.Body).SingleAsync(), StringComparison.OrdinalIgnoreCase);
+                notice.Title == "Bus assigned").Select(notice => notice.Body).SingleAsync(), StringComparison.OrdinalIgnoreCase);
             using var driverLogin = await PostLoginAsync(driverClient, driverEmail, password, "/login/driver");
             Assert.Equal(HttpStatusCode.Redirect, driverLogin.StatusCode);
             Assert.EndsWith("/driver", driverLogin.Headers.Location!.OriginalString);
@@ -510,6 +527,8 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             await db.Students.Where(row => ids.Contains(row.UserId)).ExecuteDeleteAsync();
             await db.Drivers.Where(row => ids.Contains(row.UserId)).ExecuteDeleteAsync();
             await db.Users.Where(row => ids.Contains(row.Id)).ExecuteDeleteAsync();
+            // Signups and the missing bus also notified every administrator; remove those notices too.
+            await db.Notifications.Where(notice => notice.Body.Contains(tag)).ExecuteDeleteAsync();
             await db.RouteStops.Where(row => row.RouteId == route.Id).ExecuteDeleteAsync();
             await db.Routes.Where(row => row.Id == route.Id).ExecuteDeleteAsync();
             await db.Buses.Where(row => row.Id == bus.Id).ExecuteDeleteAsync();
@@ -530,7 +549,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             new("Input.HomeLongitude", home?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
             new("__RequestVerificationToken", HiddenInput(form, "__RequestVerificationToken")),
             new("_handler", HiddenInput(form, "_handler")),
-            new("Input.FullName", "Test Applicant"),
+            new("Input.FullName", $"Test Applicant {identifier}"),
             new("Input.Email", email),
             new("Input.Password", password),
             new("Input.ConfirmPassword", password),

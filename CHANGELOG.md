@@ -1,5 +1,10 @@
 # Changelog
 
+## Bus warning
+
+- Approving a driver when every bus in service already has a driver still works, but the office is warned on the page and every administrator gets a notification. The driver gets the first bus that is added or returns to service.
+- The Buses menu and the dashboard count approved drivers still waiting for a bus. Approving a driver again on the Drivers page, or adding one directly, warns the same way.
+
 ## Best stop order and portal sweep
 
 - Drivers can choose **Find best order** on My route. TransitX arranges the stops into the shortest run from the driver's home to Air University (the exact best order for up to 12 stops), then plans the road route and times through them.

@@ -42,6 +42,16 @@ internal static class BusAssignment
         }
     }
 
+    /// <summary>The warning shown to the office when an approved driver is left without a bus.</summary>
+    public static string NoBusWarning(string driver) =>
+        $"No bus is free for {driver}: every bus in service already has a driver. Add a bus or return one to service on the Buses page, " +
+        $"and it is given to {driver} automatically.";
+
+    /// <summary>Tells every administrator that an approved driver has no bus, so they can add or free one.</summary>
+    public static Task WarnNoBusAsync(ApplicationDbContext db, string driver) =>
+        NotificationService.QueueForRoleAsync(db, TransitX.Authorization.PortalRoles.Admin, NotificationKinds.Account, "No bus for a driver",
+            NoBusWarning(driver), "/admin/buses");
+
     /// <summary>Takes a bus away from whichever driver holds it, telling them why.</summary>
     public static async Task ReleaseBusAsync(ApplicationDbContext db, int busId, string reason)
     {

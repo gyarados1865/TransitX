@@ -110,11 +110,11 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
     /// Approves an applicant. A student with a home pin is put on the route of their nearest stop; the route is needed only
     /// for an older request made before signup asked for a home.
     /// </summary>
-    public Task<IReadOnlyList<string>> ApproveAsync(int id, int routeId = 0) => ReviewAsync(id, routeId, approve: true);
+    public Task<ApprovalResult> ApproveAsync(int id, int routeId = 0) => ReviewAsync(id, routeId, approve: true);
 
-    public Task<IReadOnlyList<string>> DeclineAsync(int id) => ReviewAsync(id, 0, approve: false);
+    public async Task<IReadOnlyList<string>> DeclineAsync(int id) => (await ReviewAsync(id, 0, approve: false)).Errors;
 
-    private async Task<IReadOnlyList<string>> ReviewAsync(int id, int routeId, bool approve)
+    private async Task<ApprovalResult> ReviewAsync(int id, int routeId, bool approve)
     {
         var reviewer = await access.RequireRoleAsync(PortalRoles.Admin);
         await using var scope = scopes.CreateAsyncScope();
@@ -128,7 +128,7 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
         var request = await db.RegistrationRequests.Include(row => row.User).SingleOrDefaultAsync(row => row.Id == id);
         if (request is null || request.ApprovedAt is not null || request.User.IsActive)
         {
-            return ["This request has already been reviewed or removed."];
+            return Fail("This request has already been reviewed or removed.");
         }
 
         if (!approve)
@@ -137,9 +137,9 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             db.RegistrationRequests.Remove(request);
             await db.SaveChangesAsync();
             var removed = await users.DeleteAsync(pendingUser);
-            if (!removed.Succeeded) return removed.Errors.Select(error => error.Description).ToArray();
+            if (!removed.Succeeded) return new(removed.Errors.Select(error => error.Description).ToArray(), null);
             await transaction.CommitAsync();
-            return [];
+            return new([], null);
         }
 
         StopMatch? stop = null;
@@ -148,15 +148,15 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             if (request.HomeLatitude is double latitude && request.HomeLongitude is double longitude)
             {
                 stop = await RouteMapService.NearestServedStopAsync(db, latitude, longitude);
-                if (stop is null) return ["No route in service has stops yet. Approve the student once a driver's route is approved."];
+                if (stop is null) return Fail("No route in service has stops yet. Approve the student once a driver's route is approved.");
                 routeId = stop.RouteId;
             }
 
-            if (routeId < 1) return ["Assign an active route before approving the student."];
+            if (routeId < 1) return Fail("Assign an active route before approving the student.");
             await TransportLocks.RouteAsync(db, routeId);
             if (!await db.Routes.AnyAsync(route => route.Id == routeId && route.IsActive))
             {
-                return ["Assign an active route before approving the student."];
+                return Fail("Assign an active route before approving the student.");
             }
         }
 
@@ -164,15 +164,22 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
         {
             request.User.IsActive = true;
             var assigned = await users.AddToRoleAsync(request.User, request.Role);
-            if (!assigned.Succeeded) return assigned.Errors.Select(error => error.Description).ToArray();
+            if (!assigned.Succeeded) return new(assigned.Errors.Select(error => error.Description).ToArray(), null);
 
             var isDriver = request.Role == PortalRoles.Driver;
             string welcome;
+            string? warning = null;
             if (isDriver)
             {
                 var driver = AccountProvisioning.AddDriverProfile(db, request.UserId, request.Identifier);
                 await db.SaveChangesAsync();
                 var bus = await BusAssignment.AssignAsync(db, driver.Id);
+                if (bus is null)
+                {
+                    warning = BusAssignment.NoBusWarning(request.User.FullName);
+                    await BusAssignment.WarnNoBusAsync(db, request.User.FullName);
+                }
+
                 welcome = (bus is null
                     ? "Your driver account was approved. No bus is free yet, and you are given one as soon as one is. "
                     : $"Your driver account was approved and you drive {bus}. ") +
@@ -202,14 +209,16 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             request.ApprovedByUserId = reviewer;
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
-            return [];
+            return new([], warning);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return ["That registration or license number is already assigned to an account."];
+            return Fail("That registration or license number is already assigned to an account.");
         }
     }
+
+    private static ApprovalResult Fail(string error) => new([error], null);
 }
 
 public sealed record PendingRegistration(int Id, string Role, string Name, string Email, string? Phone,
@@ -218,3 +227,6 @@ public sealed record PendingRegistration(int Id, string Role, string Name, strin
     /// <summary>False only for student requests made before signup asked for a home pin.</summary>
     public bool HasHome { get; init; }
 }
+
+/// <summary>The outcome of approving a signup: errors when it failed, and a warning for the office when it worked but needs attention.</summary>
+public sealed record ApprovalResult(IReadOnlyList<string> Errors, string? Warning);
