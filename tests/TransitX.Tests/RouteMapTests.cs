@@ -99,12 +99,12 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
     }
 
     [DatabaseFact]
-    public async Task DriversPlanTheirRouteAndStudentsGetTheNearestStop()
+    public async Task TheOfficePlansRoutesAndStudentsGetTheNearestStop()
     {
         await using var session = await AdminTestSession.CreateAsync(application.Services);
         var db = session.Database;
         var token = Guid.NewGuid().ToString("N");
-        // The driver's own route starts as a draft; the other route is already in service.
+        // The route the office plans starts as a draft; the other route is already in service.
         var route = new TransportRoute
         {
             RouteName = $"Map route {token}", StartPoint = "G-9", EndPoint = "Air University", Approval = ApprovalStatus.Draft, IsActive = false
@@ -148,6 +148,7 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
                 });
             await db.SaveChangesAsync();
 
+            var planner = RouteMapTesting.Create(session.Access, session.Contexts);
             var driving = RouteMapTesting.Create(await session.AccessForAsync(driver.User), session.Contexts);
             var outsider = RouteMapTesting.Create(await session.AccessForAsync(stranger.User), session.Contexts);
             var nearStudent = RouteMapTesting.Create(await session.AccessForAsync(near.User), session.Contexts);
@@ -155,19 +156,20 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
 
             Assert.Equal(route.Id, (await driving.GetDriverRouteAsync())?.RouteId);
             Assert.Null(await outsider.GetDriverRouteAsync());
-            Assert.NotEmpty(await driving.AddStopAsync(route.Id, new StopDraft { Name = "Not placed" }));
-            Assert.NotEmpty(await driving.AddStopAsync(route.Id, RouteMapTesting.Stop("Lahore", 31.52, 74.35)));
-            Assert.Empty(await driving.AddStopAsync(route.Id, RouteMapTesting.Stop("G-9 Markaz", 33.6866, 73.0290)));
-            Assert.Empty(await driving.AddStopAsync(route.Id, RouteMapTesting.Stop("G-10 Markaz", 33.6766, 73.0130)));
-            Assert.Empty(await driving.AddStopAsync(route.Id, RouteMapTesting.Stop("F-10 Markaz", 33.6950, 73.0120)));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-                outsider.AddStopAsync(route.Id, RouteMapTesting.Stop("Intruder", 33.70, 73.02)));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-                nearStudent.AddStopAsync(route.Id, RouteMapTesting.Stop("Intruder", 33.70, 73.02)));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-                RouteMapTesting.Create(session.Access, session.Contexts).AddStopAsync(route.Id, RouteMapTesting.Stop("Office", 33.70, 73.02)));
+            Assert.NotEmpty(await planner.AddStopAsync(route.Id, new StopDraft { Name = "Not placed" }));
+            Assert.NotEmpty(await planner.AddStopAsync(route.Id, RouteMapTesting.Stop("Lahore", 31.52, 74.35)));
+            Assert.Empty(await planner.AddStopAsync(route.Id, RouteMapTesting.Stop("G-9 Markaz", 33.6866, 73.0290)));
+            Assert.Empty(await planner.AddStopAsync(route.Id, RouteMapTesting.Stop("G-10 Markaz", 33.6766, 73.0130)));
+            Assert.Empty(await planner.AddStopAsync(route.Id, RouteMapTesting.Stop("F-10 Markaz", 33.6950, 73.0120)));
+            // Only the office edits routes: not their driver, another driver or a student.
+            foreach (var viewer in new[] { driving, outsider, nearStudent })
+            {
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                    viewer.AddStopAsync(route.Id, RouteMapTesting.Stop("Intruder", 33.70, 73.02)));
+            }
 
-            var map = await driving.GetAsync(route.Id);
+            Assert.False((await driving.GetAsync(route.Id))!.CanEdit);
+            var map = await planner.GetAsync(route.Id);
             Assert.NotNull(map);
             Assert.True(map.CanEdit);
             Assert.True(map.IsPlanned);
@@ -183,37 +185,25 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
             var evening = Assert.Single(map.Schedules, schedule => schedule.Direction == TripDirection.FromCampus);
             Assert.True(evening.StopTimes[2] < evening.StopTimes[0], "Return runs reach the last stop first.");
 
-            Assert.Empty(await driving.MoveStopAsync(route.Id, map.Stops[2].Id, earlier: true));
-            Assert.Equal(["G-9 Markaz", "F-10 Markaz", "G-10 Markaz"], (await driving.GetAsync(route.Id))!.Stops.Select(stop => stop.Name));
-
-            // With the driver's home set, the morning run leaves home at the departure time and reaches stop 1 later.
-            Assert.Empty(await driving.SetDriverHomeAsync(33.6680, 72.9960));
-            var fromHome = (await driving.GetAsync(route.Id))!;
-            Assert.Equal(4, fromHome.LegSeconds!.Count);
-            var homeMorning = Assert.Single(fromHome.Schedules, schedule => schedule.Direction == TripDirection.ToCampus);
-            Assert.Equal(3, homeMorning.StopTimes.Count);
-            Assert.True(homeMorning.StopTimes[0] > new TimeOnly(7, 0));
-            Assert.Equal(RouteTimetable.Build(new(7, 0), TripDirection.ToCampus, fromHome.LegSeconds, 60).Arrival, homeMorning.Arrival);
-            var homeEvening = Assert.Single(fromHome.Schedules, schedule => schedule.Direction == TripDirection.FromCampus);
-            Assert.True(homeEvening.Arrival > homeEvening.StopTimes[0], "Evening runs end at the driver's home.");
+            Assert.Empty(await planner.MoveStopAsync(route.Id, map.Stops[2].Id, earlier: true));
+            Assert.Equal(["G-9 Markaz", "F-10 Markaz", "G-10 Markaz"], (await planner.GetAsync(route.Id))!.Stops.Select(stop => stop.Name));
 
             // A road plan fetched by the editor's browser is checked, then saved while the stops still match.
-            var points = RouteMapService.RoadPoints((await driving.GetAsync(route.Id))!)!;
-            Assert.Equal(5, points.Count);
+            var points = RouteMapService.RoadPoints((await planner.GetAsync(route.Id))!)!;
+            Assert.Equal(4, points.Count);
             var browserPlan = OsrmResponse(points, metersFactor: 1.3, metersPerSecond: 9);
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => outsider.UseBrowserRoadPlanAsync(route.Id, points, browserPlan));
-            Assert.NotEmpty(await driving.UseBrowserRoadPlanAsync(route.Id, points, OsrmResponse(points, metersFactor: 1.3, metersPerSecond: 400)));
-            Assert.NotEmpty(await driving.UseBrowserRoadPlanAsync(route.Id, points, "{\"code\":\"Ok\""));
-            Assert.Contains(await driving.UseBrowserRoadPlanAsync(route.Id, [new(33.70, 73.00), .. points.Skip(1)], browserPlan),
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => driving.UseBrowserRoadPlanAsync(route.Id, points, browserPlan));
+            Assert.NotEmpty(await planner.UseBrowserRoadPlanAsync(route.Id, points, OsrmResponse(points, metersFactor: 1.3, metersPerSecond: 400)));
+            Assert.NotEmpty(await planner.UseBrowserRoadPlanAsync(route.Id, points, "{\"code\":\"Ok\""));
+            Assert.Contains(await planner.UseBrowserRoadPlanAsync(route.Id, [new(33.70, 73.00), .. points.Skip(1)], browserPlan),
                 error => error.Contains("stops changed", StringComparison.Ordinal));
-            Assert.Equal("estimate", (await driving.GetAsync(route.Id))!.TimingSource);
-            Assert.Empty(await driving.UseBrowserRoadPlanAsync(route.Id, points, browserPlan));
+            Assert.Equal("estimate", (await planner.GetAsync(route.Id))!.TimingSource);
+            Assert.Empty(await planner.UseBrowserRoadPlanAsync(route.Id, points, browserPlan));
             var roadMap = (await driving.GetAsync(route.Id))!;
             Assert.Equal("road", roadMap.TimingSource);
             Assert.Equal(points.Count, JsonSerializer.Deserialize<double[][]>(roadMap.PathJson!)!.Length);
 
-            // Students are assigned only to stops on approved routes.
-            Assert.Empty(await driving.SubmitRouteAsync(route.Id));
+            // Students are assigned only to stops on routes in service.
             Assert.Empty(await office.ApproveAsync(route.Id));
 
             Assert.NotEmpty((await nearStudent.SetHomeAsync(31.52, 74.35)).Errors);
@@ -225,23 +215,16 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
             Assert.Equal("G-10 Markaz", nearRoute.Stop?.Name);
             Assert.InRange(nearRoute.WalkMeters!.Value, 1, 400);
             Assert.Null(await nearStudent.GetAsync(otherRoute.Id));
-            Assert.True(nearRoute.Map.HasStart);
-            Assert.Null(nearRoute.Map.Start);
+            Assert.Equal(MapViewer.Rider, nearRoute.Map.Viewer);
 
             Assert.Empty((await farStudent.SetHomeAsync(33.6600, 73.0850)).Errors);
             Assert.Equal(otherRoute.Id, await db.Students.Where(record => record.Id == far.Id).Select(record => record.RouteId).SingleAsync());
             Assert.Equal("Faizabad", (await farStudent.GetStudentAsync())?.Stop?.Name);
 
-            // While the driver changes an approved route, its riders keep their route; approval gives them new stops.
+            // When the office removes a stop from a route in service, its riders are given their next nearest stop at once.
             var g10 = nearRoute.Stop!.Id;
-            Assert.NotEmpty(await driving.DeleteStopAsync(route.Id, g10));
-            Assert.Empty(await driving.ReopenRouteAsync(route.Id));
-            Assert.Empty(await driving.DeleteStopAsync(route.Id, g10));
-            var afterDelete = await db.Students.Where(record => record.Id == near.Id)
-                .Select(record => new { record.RouteId, record.StopId }).SingleAsync();
-            Assert.Equal((route.Id, (int?)null), (afterDelete.RouteId, afterDelete.StopId));
-            Assert.Empty(await driving.SubmitRouteAsync(route.Id));
-            Assert.Empty(await office.ApproveAsync(route.Id));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => driving.DeleteStopAsync(route.Id, g10));
+            Assert.Empty(await planner.DeleteStopAsync(route.Id, g10));
             var reassigned = await db.Students.Where(record => record.Id == near.Id).Select(record => record.StopId).SingleAsync();
             Assert.NotNull(reassigned);
             Assert.NotEqual(g10, reassigned);

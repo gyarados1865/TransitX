@@ -8,7 +8,7 @@
 
 @if (Map.Schedules.Count == 0)
 {
-    <EmptyState Message="@(Map.Viewer == MapViewer.Owner ? "No approved schedules yet. Add them on the Schedules tab once the route is approved." : "No approved schedules for this route yet.")" />
+    <EmptyState Message="@(Map.Viewer == MapViewer.Office ? "No schedules yet. Add the morning and evening runs on the Schedules page." : "No schedules for this route yet. The transport office adds them.")" />
 }
 else
 {
@@ -33,16 +33,6 @@ else
                             </tr>
                         </thead>
                         <tbody>
-                            @if (Map.Start is not null)
-                            {
-                                <tr class="timetable-home">
-                                    <th scope="row"><span class="stop-dot stop-dot-home"><Icon Name="home" Size="14" /></span> @HomeLabel</th>
-                                    @foreach (var schedule in morning)
-                                    {
-                                        <td>@schedule.Departure.ToString("HH:mm")</td>
-                                    }
-                                </tr>
-                            }
                             @for (var index = 0; index < Map.Stops.Count; index++)
                             {
                                 var stop = Map.Stops[index];
@@ -51,7 +41,7 @@ else
                                     <th scope="row"><span class="stop-dot">@stop.Position</span> @stop.Name</th>
                                     @foreach (var schedule in morning)
                                     {
-                                        <td>@Time(schedule, position, first: position == 0 && !Map.HasStart)</td>
+                                        <td>@Time(schedule, position, first: position == 0)</td>
                                     }
                                 </tr>
                             }
@@ -102,16 +92,6 @@ else
                                     }
                                 </tr>
                             }
-                            @if (Map.Start is not null)
-                            {
-                                <tr class="timetable-home">
-                                    <th scope="row"><span class="stop-dot stop-dot-home"><Icon Name="home" Size="14" /></span> @HomeLabel</th>
-                                    @foreach (var schedule in evening)
-                                    {
-                                        <td>@(schedule.StopTimes.Count > 0 ? schedule.Arrival.ToString("HH:mm") : "–")</td>
-                                    }
-                                </tr>
-                            }
                         </tbody>
                     </table>
                 </div>
@@ -123,8 +103,6 @@ else
 @code {
     [Parameter, EditorRequired] public RouteMapData Map { get; set; } = null!;
     [Parameter] public int? HighlightStopId { get; set; }
-
-    private string HomeLabel => Map.Viewer == MapViewer.Owner ? "Your home" : $"{Map.DriverName ?? "Driver"}'s home";
 
     private static string Time(RouteSchedule schedule, int index, bool first) =>
         schedule.StopTimes.Count > index ? schedule.StopTimes[index].ToString("HH:mm") : first ? schedule.Departure.ToString("HH:mm") : "–";

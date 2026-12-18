@@ -13,13 +13,9 @@ public sealed class Driver
 
     public bool IsActive { get; set; } = true;
 
-    /// <summary>The route this driver looks after; the driver may edit its stops on the map.</summary>
+    /// <summary>The route the transport office assigned to this driver; at most one driver has each route.</summary>
     public int? RouteId { get; set; }
     public TransportRoute? Route { get; set; }
-
-    /// <summary>Where the driver's morning run starts and the evening run ends. Private to the driver and the office.</summary>
-    public double? HomeLatitude { get; set; }
-    public double? HomeLongitude { get; set; }
 
     /// <summary>The bus given to the driver when the office approved them; each bus has at most one driver.</summary>
     public int? BusId { get; set; }

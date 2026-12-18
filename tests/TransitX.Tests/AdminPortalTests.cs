@@ -74,7 +74,7 @@ internal sealed class SignedInAdmin : IAsyncDisposable
 public sealed class AdminPortalTests(WebApplicationFactory<Program> application) : IClassFixture<WebApplicationFactory<Program>>
 {
     [DatabaseFact]
-    public async Task TheOfficeReviewsDriverRoutesWithoutEditingThem()
+    public async Task TheOfficePlansRoutesFromTheRoutesPage()
     {
         await using var admin = await SignedInAdmin.CreateAsync(application);
         await using var scope = application.Services.CreateAsyncScope();
@@ -90,13 +90,12 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
         try
         {
             var page = await admin.Client.GetStringAsync("/admin/routes");
-            Assert.Contains("Driver routes", page);
+            Assert.Contains("All routes", page);
+            Assert.Contains("New route", page);
             Assert.Contains(route.RouteName, page);
             Assert.Contains("Waiting for approval", page);
-            Assert.Contains(">Approve</button>", page);
-            Assert.Contains(">Disapprove</button>", page);
-            Assert.DoesNotContain("Add route", page);
-            Assert.DoesNotContain("Manage stops", page);
+            Assert.Contains(">Plan stops</button>", page);
+            Assert.Contains(">Put in service</button>", page);
         }
         finally
         {

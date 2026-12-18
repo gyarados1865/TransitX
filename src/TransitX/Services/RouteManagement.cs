@@ -7,7 +7,8 @@ using TransitX.ViewModels;
 namespace TransitX.Services;
 
 /// <summary>
-/// The transport office's view of driver routes: it reviews, approves, disapproves and deletes them, but drivers plan them.
+/// The transport office's list of routes. The office plans each route on the map (see <see cref="RouteMapService"/>), then
+/// puts it in service, takes it out of service or deletes it here. Approval is the route being in service.
 /// </summary>
 public sealed class RouteManagement(PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts)
 {
@@ -33,36 +34,36 @@ public sealed class RouteManagement(PortalAccess access, IDbContextFactory<Appli
                 route.ReviewNote)).GetPageAsync(page);
     }
 
-    /// <summary>Puts a waiting route in service and gives its students their nearest stops.</summary>
+    /// <summary>Puts a planned route in service (approves it) and gives its students their nearest stops.</summary>
     public Task<IReadOnlyList<string>> ApproveAsync(int id) => ReviewAsync(id, async (db, route) =>
     {
-        if (route.Approval != ApprovalStatus.Pending) return ["Only a route waiting for approval can be approved."];
+        if (route.Approval == ApprovalStatus.Approved) return ["This route is already in service."];
         if (await RouteMapService.CurrentLegsAsync(db, id) is null)
         {
-            return ["This route has no planned road route yet. Disapprove it so the driver can place every stop."];
+            return ["Place every stop on the map before putting the route in service."];
         }
 
         route.Approval = ApprovalStatus.Approved;
         route.IsActive = true;
         route.ReviewNote = null;
         return [];
-    }, "Route approved", route => $"{route.RouteName} is approved and in service. You can now add schedules and trips.");
+    }, "Route in service", route => $"{route.RouteName} is in service. Its stops and times are on My route.");
 
-    /// <summary>Sends a route back to its driver. An approved route can be withdrawn only before its upcoming trips run.</summary>
+    /// <summary>Takes a route out of service (disapproves it). A route in service can be withdrawn only before its upcoming trips run.</summary>
     public Task<IReadOnlyList<string>> DisapproveAsync(int id, string? note) => ReviewAsync(id, async (db, route) =>
     {
-        if (route.Approval is not (ApprovalStatus.Pending or ApprovalStatus.Approved)) return ["This route is not waiting for a decision."];
+        if (route.Approval is not (ApprovalStatus.Pending or ApprovalStatus.Approved)) return ["This route is not in service."];
         if (route.Approval == ApprovalStatus.Approved && await HasUpcomingTripsAsync(db, id))
         {
-            return ["This route has upcoming trips. Disapprove or delete them before withdrawing the route."];
+            return ["This route has upcoming trips. Cancel or delete them before taking the route out of service."];
         }
 
         route.Approval = ApprovalStatus.Rejected;
         route.IsActive = false;
         route.ReviewNote = ReviewText.Note(note);
         return [];
-    }, "Route not approved", route => ReviewText.Rejected($"{route.RouteName} was not approved", route.ReviewNote,
-        "Make the changes on My route and submit it again."));
+    }, "Route out of service", route => ReviewText.Rejected($"{route.RouteName} is out of service", route.ReviewNote,
+        "The transport office will tell you when it returns."));
 
     /// <summary>Deletes a route with no trip history and no students, with its stops and schedules.</summary>
     public async Task<IReadOnlyList<string>> DeleteAsync(int id)
@@ -73,7 +74,7 @@ public sealed class RouteManagement(PortalAccess access, IDbContextFactory<Appli
         await TransportLocks.RouteAsync(db, id);
         var route = await db.Routes.SingleOrDefaultAsync(record => record.Id == id);
         if (route is null) return ["The route was not found."];
-        if (await db.Trips.AnyAsync(trip => trip.RouteId == id)) return ["This route has trip history, so it cannot be deleted. Disapprove it instead."];
+        if (await db.Trips.AnyAsync(trip => trip.RouteId == id)) return ["This route has trip history, so it cannot be deleted. Take it out of service instead."];
         var riders = await db.Students.CountAsync(student => student.RouteId == id);
         if (riders > 0) return [$"{riders} {(riders == 1 ? "student rides" : "students ride")} this route. Move them to another route before deleting it."];
 
@@ -81,7 +82,7 @@ public sealed class RouteManagement(PortalAccess access, IDbContextFactory<Appli
         if (driver is not null)
         {
             await NotificationService.QueueAsync(db, [driver], NotificationKinds.Route, "Route removed",
-                $"The transport office removed {route.RouteName}. You can plan a new route on My route.", "/driver/route");
+                $"The transport office removed {route.RouteName}. It will assign your next route.", "/driver/route");
             await db.SaveChangesAsync();
         }
 

@@ -31,11 +31,11 @@
                 <div><dt>Route</dt><dd>
                     @if (Data.Route is null)
                     {
-                        <a href="/driver/route">Plan your route</a>
+                        <text>Not assigned yet</text>
                     }
                     else
                     {
-                        <a href="/driver/route">@Data.Route</a> <RecordStatus Status="Data.RouteApproval!.Value" />
+                        <a href="/driver/route">@Data.Route</a> @(Data.RouteApproval == TransitX.Models.ApprovalStatus.Approved ? "(in service)" : "(not in service yet)")
                     }
                 </dd></div>
             </dl>

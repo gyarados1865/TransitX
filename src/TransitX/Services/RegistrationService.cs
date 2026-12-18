@@ -148,7 +148,7 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
             if (request.HomeLatitude is double latitude && request.HomeLongitude is double longitude)
             {
                 stop = await RouteMapService.NearestServedStopAsync(db, latitude, longitude);
-                if (stop is null) return Fail("No route in service has stops yet. Approve the student once a driver's route is approved.");
+                if (stop is null) return Fail("No route in service has stops yet. Approve the student once a route is in service.");
                 routeId = stop.RouteId;
             }
 
@@ -183,7 +183,7 @@ public sealed class RegistrationService(PortalAccess access, IServiceScopeFactor
                 welcome = (bus is null
                     ? "Your driver account was approved. No bus is free yet, and you are given one as soon as one is. "
                     : $"Your driver account was approved and you drive {bus}. ") +
-                    "Plan your route from home to Air University on My route and send it for approval.";
+                    "The transport office assigns your route, schedules and trips, and you see them in your portal.";
             }
             else
             {

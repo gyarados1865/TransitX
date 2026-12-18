@@ -1475,10 +1475,6 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .route-details { margin-bottom: 1rem; }
 .route-details > summary { width: max-content; color: var(--tx-accent-ink, inherit); font-weight: 650; cursor: pointer; }
 .route-details > form { margin-top: .5rem; }
-.stop-dot-home { color: #fff; background: #2f5bea; }
-.stop-item-home { background: var(--tx-surface-2); }
-.stop-item-home.is-unplaced { border-color: #2f5bea; }
-.timetable-home > * { font-weight: 650; }
 .review-note { display: block; margin-top: .15rem; color: var(--portal-muted); font-size: .8rem; font-weight: 400; }
 .review-panel .route-map { min-height: 22rem; }
 .direction-choice { display: grid; gap: .5rem; margin-bottom: .75rem; }

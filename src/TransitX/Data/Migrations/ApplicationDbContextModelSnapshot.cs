@@ -411,12 +411,6 @@ namespace TransitX.Data.Migrations
                     b.Property<int?>("BusId")
                         .HasColumnType("integer");
 
-                    b.Property<double?>("HomeLatitude")
-                        .HasColumnType("double precision");
-
-                    b.Property<double?>("HomeLongitude")
-                        .HasColumnType("double precision");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -446,10 +440,7 @@ namespace TransitX.Data.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Drivers", "tracksure", t =>
-                        {
-                            t.HasCheckConstraint("CK_Drivers_Home", "(\"HomeLatitude\" IS NULL) = (\"HomeLongitude\" IS NULL) AND (\"HomeLatitude\" IS NULL OR (\"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" BETWEEN -180 AND 180))");
-                        });
+                    b.ToTable("Drivers", "tracksure");
                 });
 
             modelBuilder.Entity("TransitX.Models.Notification", b =>

@@ -18,6 +18,39 @@ public sealed class StopOrderingTests
         Assert.Equal([1, 4, 3, 0, 2], order);
     }
 
+    [Fact]
+    public void WithoutAStartTheRunBeginsAtTheFarthestStopAlongTheWay()
+    {
+        var line = Enumerable.Range(1, 5).Select(step => new GeoPoint(33.60 + 0.11 * step / 6, 72.90 + 0.13 * step / 6)).ToArray();
+        GeoPoint[] shuffled = [line[3], line[0], line[4], line[2], line[1]];
+        Assert.Equal([1, 4, 3, 0, 2], StopOrdering.Shortest(null, shuffled, Campus));
+    }
+
+    [Theory]
+    [InlineData(7, 42)]
+    [InlineData(8, 9)]
+    public void WithoutAStartSmallRoutesGetTheShortestPossibleOrder(int count, int seed)
+    {
+        var random = new Random(seed);
+        var stops = Enumerable.Range(0, count)
+            .Select(_ => new GeoPoint(33.55 + random.NextDouble() * 0.2, 72.85 + random.NextDouble() * 0.25)).ToArray();
+        var best = Permutations(Enumerable.Range(0, stops.Length).ToArray()).Min(order => StopOrdering.Length(null, stops, Campus, order));
+        Assert.Equal(best, StopOrdering.Length(null, stops, Campus, StopOrdering.Shortest(null, stops, Campus)), 3);
+    }
+
+    [Theory]
+    [InlineData(20, 4)]
+    [InlineData(25, 8)]
+    public void WithoutAStartLargeRoutesVisitEveryStopOnce(int count, int seed)
+    {
+        var random = new Random(seed);
+        var stops = Enumerable.Range(0, count)
+            .Select(_ => new GeoPoint(33.55 + random.NextDouble() * 0.2, 72.85 + random.NextDouble() * 0.25)).ToArray();
+        var order = StopOrdering.Shortest(null, stops, Campus);
+        Assert.Equal(Enumerable.Range(0, count), order.Order());
+        Assert.True(StopOrdering.Length(null, stops, Campus, order) <= StopOrdering.Length(null, stops, Campus, Enumerable.Range(0, count).ToArray()) + 0.01);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

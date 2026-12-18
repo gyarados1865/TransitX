@@ -1,5 +1,11 @@
 # Changelog
 
+## Office plans routes
+
+- The transport office plans every route again. **New route** on the Routes page names it and picks its driver, then the map editor adds, moves, renames, removes and reorders stops. **Find best order** arranges them into the shortest run that ends at Air University. The office puts the route in service, takes it out of service or deletes it.
+- Drivers no longer set a home or edit routes. My route shows the route the office assigned, read-only. Each driver has at most one route, and the office can move a route to another driver when it has no upcoming trips. Both drivers are notified.
+- Morning runs start at the first stop and end at Air University, and evening runs leave Air University and visit the stops in reverse. The driver home pin and its database columns are removed.
+
 ## Bus warning
 
 - Approving a driver when every bus in service already has a driver still works, but the office is warned on the page and every administrator gets a notification. The driver gets the first bus that is added or returns to service.

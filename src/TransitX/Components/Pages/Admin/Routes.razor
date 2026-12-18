@@ -5,28 +5,68 @@
 @using TransitX.Models
 @using TransitX.Services
 @inject RouteManagement RouteService
+@inject RouteMapService Maps
 
 <PageTitle>Routes | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Routes" Description="Drivers plan their routes from home through their stops to campus. Review each one, then approve or disapprove it." />
+    <PageHeader Title="Routes" Description="Plan each route on the map: add its stops, set their order and assign its driver, then put it in service.">
+        <Actions><button class="btn btn-primary" type="button" @onclick="StartNewAsync" disabled="@Busy"><Icon Name="route" Size="18" /> New route</button></Actions>
+    </PageHeader>
     <OperationFeedback Notice="@Notice" Errors="Errors" />
+
+    @if (NewRoute is not null)
+    {
+        <section class="portal-panel editor-panel" aria-labelledby="new-route-heading">
+            <h2 id="new-route-heading">New route</h2>
+            <p class="panel-intro">Name the route and choose its driver. Next you add its stops on the map, and TransitX works out the road route and the times.</p>
+            <EditForm Model="NewRoute" OnValidSubmit="CreateAsync" class="portal-form">
+                <DataAnnotationsValidator />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="route-name">Route name</label>
+                            <InputText id="route-name" @bind-Value="NewRoute.Name" placeholder="For example, Bahria Town to Air University" />
+                            <ValidationMessage For="() => NewRoute.Name" /></div>
+                        <div><label for="route-start">Area served</label>
+                            <InputText id="route-start" @bind-Value="NewRoute.StartArea" placeholder="For example, Bahria Town Phase 4" />
+                            <ValidationMessage For="() => NewRoute.StartArea" /></div>
+                        <div><label for="route-driver">Driver</label>
+                            <InputSelect id="route-driver" @bind-Value="NewRoute.DriverId">
+                                <option value="">No driver yet</option>
+                                @foreach (var driver in Drivers)
+                                {
+                                    <option value="@driver.Id">@driver.Name@(driver.Bus is null ? " (no bus yet)" : $" · {driver.Bus}")</option>
+                                }
+                            </InputSelect></div>
+                    </div>
+                    <label for="route-description">Description (optional)</label>
+                    <InputTextArea id="route-description" @bind-Value="NewRoute.Description" />
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" type="submit"><Icon Name="route" Size="18" /> Create and add stops</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="() => NewRoute = null">Cancel</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        </section>
+    }
+
     @if (Viewing is int routeId)
     {
-        <RouteReview @ref="review" @key="routeId" RouteId="routeId" Closed="() => Viewing = null" />
+        <RouteStopEditor @key="routeId" RouteId="routeId" Changed="ReloadListAsync" Closed="() => Viewing = null" />
     }
+
     <section class="portal-panel" aria-labelledby="routes-directory">
-        <h2 id="routes-directory">Driver routes</h2>
+        <h2 id="routes-directory">All routes</h2>
         <form class="filter-bar" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
             <div><label for="route-search">Route, area or driver</label>
                 <input id="route-search" class="form-control" type="search" maxlength="120" @bind="Search" /></div>
-            <div><label for="route-approval">Approval</label>
+            <div><label for="route-approval">Status</label>
                 <select id="route-approval" class="form-select" @bind="ApprovalFilter">
                     <option value="">All routes</option>
+                    <option value="@ApprovalStatus.Approved">In service</option>
+                    <option value="@ApprovalStatus.Draft">Being planned</option>
+                    <option value="@ApprovalStatus.Rejected">Out of service</option>
                     <option value="@ApprovalStatus.Pending">Waiting for approval</option>
-                    <option value="@ApprovalStatus.Approved">Approved</option>
-                    <option value="@ApprovalStatus.Rejected">Not approved</option>
-                    <option value="@ApprovalStatus.Draft">Drafts</option>
                 </select></div>
             <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
         </form>
@@ -36,35 +76,42 @@
         }
         else if (Page is { Items.Count: 0 })
         {
-            <EmptyState Message="No routes match the current filters. Drivers create routes on their My route page." />
+            <EmptyState Message="No routes match the current filters. Choose New route to plan one." />
         }
         else if (Page is not null)
         {
-            <div class="table-responsive" role="region" tabindex="0" aria-label="Driver routes">
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Routes">
                 <table class="table portal-table">
                     <thead><tr><th scope="col">Route</th><th scope="col">Driver</th><th scope="col">Stops</th><th scope="col">Students</th>
-                        <th scope="col">Submitted</th><th scope="col">Approval</th><th scope="col">Actions</th></tr></thead>
+                        <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                         @foreach (var route in Page.Items)
                         {
-                            <tr @key="route.Id">
-                                <th scope="row">@route.Name<span class="review-note">From @route.StartArea</span></th>
+                            <tr @key="route.Id" class="@(route.Id == Viewing ? "is-highlighted" : null)">
+                                <th scope="row">@route.Name<span class="review-note">@route.StartArea</span></th>
                                 <td>@(route.Driver ?? "–")</td>
                                 <td>@route.StopCount</td>
                                 <td>@route.Riders</td>
-                                <td class="table-date">@(route.SubmittedAt?.ToString("dd MMM yyyy") ?? "–")</td>
-                                <td><RecordStatus Status="route.Approval" />
+                                <td><span class="record-status @StatusTone(route.Approval)">@StatusLabel(route.Approval)</span>
                                     @if (route.ReviewNote is not null)
                                     {
                                         <span class="review-note">@route.ReviewNote</span>
                                     }
                                 </td>
                                 <td class="table-actions">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Viewing = route.Id" disabled="@Busy">View</button>
-                                    <ReviewButtons Approval="route.Approval" ItemName="@($"the route {route.Name}")" Disabled="Busy"
-                                                   Approved="() => ApproveAsync(route.Id)"
-                                                   Disapproved="note => DisapproveAsync(route.Id, note)"
-                                                   Deleted="() => DeleteAsync(route.Id)" />
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Open(route.Id)" disabled="@Busy">Plan stops</button>
+                                    @if (route.Approval == ApprovalStatus.Approved)
+                                    {
+                                        <ConfirmButton Label="Take out of service" Prompt="@($"Take {route.Name} out of service?")" Disabled="Busy"
+                                                       Confirmed="() => DecideAsync(route.Id, () => RouteService.DisapproveAsync(route.Id, null), TakenOut)" />
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-primary" disabled="@Busy"
+                                                @onclick="() => DecideAsync(route.Id, () => RouteService.ApproveAsync(route.Id), InService)">Put in service</button>
+                                    }
+                                    <ConfirmButton Label="Delete" Prompt="@($"Delete the route {route.Name}? This cannot be undone.")" Disabled="Busy"
+                                                   Confirmed="() => DeleteAsync(route.Id)" />
                                 </td>
                             </tr>
                         }
@@ -77,20 +124,52 @@
 </main>
 
 @code {
+    private const string InService = "Route in service. Students living near its stops can now be given them.";
+    private const string TakenOut = "Route taken out of service.";
+
     private TablePage<RouteRow>? Page { get; set; }
     private string? Search { get; set; }
     private string? ApprovalFilter { get; set; }
     private int? Viewing { get; set; }
-    private RouteReview? review;
+    private RouteDetailsInput? NewRoute { get; set; }
+    private IReadOnlyList<DriverChoice> Drivers { get; set; } = [];
 
     protected override Task OnInitializedAsync() => LoadAsync(1);
     private Task LoadAsync(int page) => RunAsync(() => ReadPageAsync(page));
     private async Task ReadPageAsync(int page) => Page = await RouteService.ListAsync(Search,
         Enum.TryParse<ApprovalStatus>(ApprovalFilter, out var approval) ? approval : null, page);
 
-    private Task ApproveAsync(int id) => DecideAsync(id, () => RouteService.ApproveAsync(id), "Route approved and in service.");
-    private Task DisapproveAsync(int id, string? note) =>
-        DecideAsync(id, () => RouteService.DisapproveAsync(id, note), "Route disapproved. The driver was notified.");
+    private Task ReloadListAsync() => RunAsync(async () =>
+    {
+        await ReadPageAsync(Page?.Page ?? 1);
+        await RefreshCountsAsync();
+    });
+
+    private Task StartNewAsync() => RunAsync(async () =>
+    {
+        Notice = null;
+        Drivers = await Maps.ListDriverChoicesAsync(null);
+        NewRoute = new RouteDetailsInput();
+    });
+
+    private Task CreateAsync() => RunAsync(async () =>
+    {
+        Notice = null;
+        var result = await Maps.CreateRouteAsync(NewRoute!);
+        Errors = result.Errors;
+        if (Errors.Count > 0) return;
+        NewRoute = null;
+        Notice = "Route created. Click the map to add its stops.";
+        Viewing = result.RouteId;
+        await ReadPageAsync(1);
+    });
+
+    private void Open(int id)
+    {
+        Notice = null;
+        Errors = [];
+        Viewing = Viewing == id ? null : id;
+    }
 
     private Task DecideAsync(int id, Func<Task<IReadOnlyList<string>>> decision, string notice) => RunAsync(async () =>
     {
@@ -100,7 +179,13 @@
         Notice = notice;
         await RefreshCountsAsync();
         await ReadPageAsync(Page?.Page ?? 1);
-        if (Viewing == id && review is not null) await review.ReloadAsync();
+        if (Viewing == id)
+        {
+            // Reopen the editor so it shows the new status.
+            Viewing = null;
+            StateHasChanged();
+            Viewing = id;
+        }
     });
 
     private Task DeleteAsync(int id) => RunAsync(async () =>
@@ -112,4 +197,20 @@
         if (Viewing == id) Viewing = null;
         await ReadPageAsync(Page?.Page ?? 1);
     });
+
+    private static string StatusLabel(ApprovalStatus approval) => approval switch
+    {
+        ApprovalStatus.Approved => "In service",
+        ApprovalStatus.Pending => "Waiting for approval",
+        ApprovalStatus.Rejected => "Out of service",
+        _ => "Being planned"
+    };
+
+    private static string StatusTone(ApprovalStatus approval) => approval switch
+    {
+        ApprovalStatus.Approved => "status-good",
+        ApprovalStatus.Pending => "status-warn",
+        ApprovalStatus.Rejected => "status-muted",
+        _ => "status-info"
+    };
 }

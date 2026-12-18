@@ -212,3 +212,11 @@
 - `ReviewCounts` gains `DriversWithoutBus`, shown on the Buses menu, the summary endpoint and the dashboard.
 - The signup test approves a driver while the only free bus is out of service, checks the warning and the notification, then returns the bus to service and checks the driver receives it. The test now also removes the admin notifications its applicants created.
 
+## Office plans routes
+
+- `RouteMapService` edits are for administrators only. `CreateRouteAsync`, `UpdateRouteAsync` and `ListDriverChoicesAsync` create routes and assign drivers, and `AssignDriverAsync` keeps one route per driver and notifies both drivers. Driver home, submit and reopen methods are gone, and road plans run from the first stop to campus.
+- `StopOrdering.Shortest` takes an optional start. Without one, the exact search lets the run begin at any stop, and the greedy pass begins at the stop farthest from campus.
+- `RouteStopEditor` is the office's planner, with route details, driver choice and put-in-service or take-out-of-service actions. With those tools hidden, it is also the driver's read-only My route page. The separate admin `RouteReview` view is removed. `RouteManagement.ApproveAsync` puts any planned route in service.
+- The `RemoveDriverHome` migration drops `Drivers.HomeLatitude`, `Drivers.HomeLongitude` and their check. It is applied after the new code is live, because the code it replaces still reads the columns.
+- The route workflow, map and admin page tests now cover the office creating, editing, ordering and assigning routes, and drivers, other drivers and students being refused edits. The ordering tests cover runs without a start. All 121 tests passed. In the browser, Ahmed's My route showed his route read-only, with no home pin and no console errors.
+

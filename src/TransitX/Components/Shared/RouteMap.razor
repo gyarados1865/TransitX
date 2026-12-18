@@ -106,13 +106,6 @@
             time = stop.Time is TimeOnly time ? $"Morning pickup {time:HH\\:mm}" : null
         }),
         path = Map.PathJson,
-        start = Map.Start is null ? null : new
-        {
-            latitude = Map.Start.Latitude,
-            longitude = Map.Start.Longitude,
-            label = Map.Viewer == MapViewer.Owner ? "Your home" : $"{Map.DriverName ?? "Driver"}'s home",
-            note = Map.Viewer == MapViewer.Owner ? "Your morning run starts here. Students cannot see this pin." : "Where the morning run starts"
-        },
         mode = Mode,
         home = Home is null ? null : new { latitude = Home.Latitude, longitude = Home.Longitude },
         assignedStop = AssignedStop is null ? null : new { latitude = AssignedStop.Latitude, longitude = AssignedStop.Longitude },

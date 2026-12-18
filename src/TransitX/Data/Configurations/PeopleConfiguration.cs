@@ -25,10 +25,9 @@ internal sealed class PeopleConfiguration :
 
     public void Configure(EntityTypeBuilder<Driver> driver)
     {
-        driver.ToTable("Drivers", table =>
-            table.HasCheckConstraint("CK_Drivers_Home", TransportConfiguration.Coordinates("HomeLatitude", "HomeLongitude")));
+        driver.ToTable("Drivers");
         driver.HasIndex(entity => entity.LicenseNumber).IsUnique();
-        // A driver plans one route of their own, and each bus has one driver.
+        // The office gives each driver at most one route, and each bus has one driver.
         driver.HasIndex(entity => entity.RouteId).IsUnique();
         driver.HasIndex(entity => entity.BusId).IsUnique();
         driver.HasOne(entity => entity.Route).WithMany().HasForeignKey(entity => entity.RouteId)

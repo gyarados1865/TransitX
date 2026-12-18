@@ -2,24 +2,29 @@
 @using TransitX.Models
 @using TransitX.Services
 @inject RouteMapService Maps
+@inject RouteManagement Routes
 
-@* The driver's own route: home, stops and timetable, with its approval by the transport office. *@
+@* A route on the map. The transport office plans it here; its driver sees the same page without the editing tools. *@
 <section class="portal-panel route-editor" aria-labelledby="route-editor-heading-@RouteId">
     <div class="section-actions">
         <div class="section-intro">
-            <h2 id="route-editor-heading-@RouteId">@(Map?.Name ?? "Your route")</h2>
+            <h2 id="route-editor-heading-@RouteId">@(Map?.Name ?? "Route")</h2>
             <p class="panel-intro" id="route-editor-help-@RouteId">
                 @if (Map?.CanEdit == true)
                 {
-                    <text>Set your home, then click the map to add each stop, drag a numbered pin to move it, and set the order below.
-                    Morning runs go from your home through the stops to @Map.CampusName; evening runs come back the same way.</text>
+                    <text>Click the map to add each stop, drag a numbered pin to move it, and set the order below. Morning runs go from
+                    the first stop through the others to @Map.CampusName; evening runs leave @Map.CampusName and visit them in reverse.</text>
                 }
                 else
                 {
-                    <text>Morning runs go from your home through the stops to @(Map?.CampusName ?? "campus"); evening runs come back the same way.</text>
+                    <text>Morning runs go from the first stop through the others to @(Map?.CampusName ?? "campus"); evening runs come back the other way.</text>
                 }
             </p>
         </div>
+        @if (Closed.HasDelegate)
+        {
+            <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Closed.InvokeAsync()">Close</button>
+        }
     </div>
     <OperationFeedback Notice="@Notice" Errors="Errors" />
 
@@ -30,48 +35,52 @@
     else
     {
         <div class="approval-banner approval-@Map.Approval.ToString().ToLowerInvariant()" role="status">
-            <RecordStatus Status="Map.Approval" />
+            <span class="record-status @(Map.IsActive ? "status-good" : Map.Approval == ApprovalStatus.Pending ? "status-warn" : "status-info")">@StatusLabel(Map)</span>
             <p>
-                @switch (Map.Approval)
+                @if (Map.IsActive)
                 {
-                    case ApprovalStatus.Draft:
-                        <text>Not sent yet. When your home and every stop are on the map, submit the route to the transport office.</text>
-                        break;
-                    case ApprovalStatus.Pending:
-                        <text>Waiting for the transport office. You will get a notification when they decide.</text>
-                        break;
-                    case ApprovalStatus.Approved:
-                        <text>Approved and in service. Students are assigned to its stops, and you can add schedules and trips.</text>
-                        break;
-                    default:
-                        <text>Not approved@(Map.ReviewNote is { } note ? $": {note}" : "."). Make the changes and submit it again.</text>
-                        break;
+                    <text>Students living nearby are given the nearest of its stops@(Map.CanEdit ? ", and you can add its schedules and trips" : "").</text>
                 }
-            </p>
-            <div class="approval-actions">
-                @if (Map.CanEdit)
+                else if (!Map.CanEdit)
                 {
-                    <button type="button" class="btn btn-primary btn-sm" @onclick="SubmitAsync" disabled="@(Busy || !ReadyToSubmit)"
-                            title="@(ReadyToSubmit ? null : "Set your home and place every stop first")">
-                        <Icon Name="check" Size="16" /> @(Map.Approval == ApprovalStatus.Rejected ? "Submit again" : "Submit for approval")
-                    </button>
+                    <text>Not in service yet. The transport office is still planning this route.</text>
                 }
                 else if (Map.Approval == ApprovalStatus.Pending)
                 {
-                    <ConfirmButton Label="Withdraw to edit" Prompt="Withdraw the route from review so you can change it?" Disabled="Busy" Confirmed="ReopenAsync" />
+                    <text>Its driver submitted this route for approval. Check the stops, then put it in service.</text>
                 }
-                else if (Map.Approval == ApprovalStatus.Approved)
+                else if (Map.Approval == ApprovalStatus.Rejected)
                 {
-                    <ConfirmButton Label="Edit route" Prompt="Editing takes the route out of service until the transport office approves it again. Continue?"
-                                   Disabled="Busy" Confirmed="ReopenAsync" />
+                    <text>Out of service@(Map.ReviewNote is { } note ? $": {note}" : "."). Its students keep their stops until it returns.</text>
                 }
-            </div>
+                else
+                {
+                    <text>Being planned. Put it in service once every stop is on the map.</text>
+                }
+            </p>
+            @if (Map.CanEdit)
+            {
+                <div class="approval-actions">
+                    @if (Map.IsActive)
+                    {
+                        <ConfirmButton Label="Take out of service" Prompt="@($"Take {Map.Name} out of service? Its upcoming trips must be cancelled first.")"
+                                       Disabled="Busy" Confirmed="TakeOutOfServiceAsync" />
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary btn-sm" @onclick="PutInServiceAsync" disabled="@(Busy || !Map.IsPlanned)"
+                                title="@(Map.IsPlanned ? null : "Place every stop on the map first")">
+                            <Icon Name="check" Size="16" /> Put in service
+                        </button>
+                    }
+                </div>
+            }
         </div>
 
         @if (Map.CanEdit)
         {
             <details class="route-details" open="@(Details is not null)">
-                <summary @onclick="ToggleDetails" @onclick:preventDefault>Route details</summary>
+                <summary @onclick="ToggleDetailsAsync" @onclick:preventDefault>Route details and driver</summary>
                 @if (Details is not null)
                 {
                     <EditForm Model="Details" OnValidSubmit="SaveDetailsAsync" class="portal-form">
@@ -81,9 +90,17 @@
                                 <div><label for="details-name-@RouteId">Route name</label>
                                     <InputText id="@($"details-name-{RouteId}")" @bind-Value="Details.Name" />
                                     <ValidationMessage For="() => Details.Name" /></div>
-                                <div><label for="details-start-@RouteId">Starting area</label>
+                                <div><label for="details-start-@RouteId">Area served</label>
                                     <InputText id="@($"details-start-{RouteId}")" @bind-Value="Details.StartArea" />
                                     <ValidationMessage For="() => Details.StartArea" /></div>
+                                <div><label for="details-driver-@RouteId">Driver</label>
+                                    <InputSelect id="@($"details-driver-{RouteId}")" @bind-Value="Details.DriverId">
+                                        <option value="">No driver yet</option>
+                                        @foreach (var driver in Drivers)
+                                        {
+                                            <option value="@driver.Id">@driver.Name@(driver.Bus is null ? " (no bus yet)" : $" · {driver.Bus}")</option>
+                                        }
+                                    </InputSelect></div>
                             </div>
                             <label for="details-description-@RouteId">Description (optional)</label>
                             <InputTextArea id="@($"details-description-{RouteId}")" @bind-Value="Details.Description" />
@@ -98,11 +115,12 @@
         }
 
         <div class="route-summary" aria-live="polite">
+            <span><Icon Name="steering" Size="18" /> @(Map.DriverName ?? "No driver yet")</span>
             <span><Icon Name="pin" Size="18" /> <strong>@Map.Stops.Count</strong> @(Map.Stops.Count == 1 ? "stop" : "stops")</span>
             @if (Map.IsPlanned)
             {
                 <span><Icon Name="route" Size="18" /> <strong>@Map.TotalKilometres.ToString("0.0")</strong> km to @Map.CampusName</span>
-                <span><Icon Name="clock" Size="18" /> <strong>@Map.TotalMinutes</strong> min end to end</span>
+                <span><Icon Name="clock" Size="18" /> <strong>@Map.TotalMinutes</strong> min from the first stop</span>
                 <span class="route-source">@(Map.TimingSource == "road" ? "Road route from OpenStreetMap" : "Estimated from distance")</span>
             }
             else if (Map.Stops.Count > 0)
@@ -117,15 +135,7 @@
                       MapClicked="OnMapClickedAsync" StopDragged="OnStopDraggedAsync" StopSelected="Select" />
 
             <div class="route-editor-side">
-                @if (PlacingHome)
-                {
-                    <div class="stop-card stop-card-new" role="status">
-                        <h3>Set your home</h3>
-                        <p>Click the map where your morning run starts. Only you and the transport office see this pin.</p>
-                        <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => PlacingHome = false">Cancel</button>
-                    </div>
-                }
-                else if (Pending is not null)
+                @if (Pending is not null)
                 {
                     <EditForm Model="NewStop" OnValidSubmit="AddAsync" class="portal-form stop-card stop-card-new">
                         <DataAnnotationsValidator />
@@ -156,28 +166,13 @@
                 {
                     <div class="stop-list-tools">
                         <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="ArrangeAsync"
-                                disabled="@(Busy || Map.Start is null || Map.Stops.Any(stop => !stop.IsPlaced))"
-                                title="@(Map.Start is null ? "Set your home first" : "Shortest order from your home to campus")">
+                                disabled="@(Busy || Map.Stops.Any(stop => !stop.IsPlaced))" title="Shortest order that ends at campus">
                             <Icon Name="route" Size="16" /> Find best order
                         </button>
-                        <span class="text-secondary">Arranges your stops into the shortest run from your home to @Map.CampusName.</span>
+                        <span class="text-secondary">Arranges the stops into the shortest run that ends at @Map.CampusName.</span>
                     </div>
                 }
                 <ol class="route-stop-list" aria-label="Stops in morning order">
-                    <li class="stop-item stop-item-home @(Map.Start is null ? "is-unplaced" : null)">
-                        <span class="stop-dot stop-dot-home"><Icon Name="home" Size="14" /></span>
-                        <div class="stop-text">
-                            <strong>Your home</strong>
-                            <span>@(Map.Start is null ? "Not on the map yet" : "Start of each morning run, end of each evening run")</span>
-                        </div>
-                        @if (Map.CanEdit)
-                        {
-                            <div class="stop-actions">
-                                <button class="btn btn-sm @(Map.Start is null ? "btn-primary" : "btn-outline-secondary")" type="button"
-                                        @onclick="StartPlacingHome" disabled="@Busy">@(Map.Start is null ? "Set on map" : "Move")</button>
-                            </div>
-                        }
-                    </li>
                     @foreach (var stop in Map.Stops)
                     {
                         <li @key="stop.Id" class="stop-item @(stop.Id == EditingId ? "is-editing" : null) @(stop.IsPlaced ? null : "is-unplaced")">
@@ -269,6 +264,8 @@
 @code {
     [Parameter, EditorRequired] public int RouteId { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
+    /// <summary>When set, the editor shows a Close button that calls it.</summary>
+    [Parameter] public EventCallback Closed { get; set; }
 
     private RouteMap? mapView;
     private RouteMapData? Map { get; set; }
@@ -277,9 +274,8 @@
     private StopDraft? Editing { get; set; }
     private int? EditingId => Editing?.Id;
     private int? PlacingStopId { get; set; }
-    private bool PlacingHome { get; set; }
-    private DriverRouteInput? Details { get; set; }
-    private bool ReadyToSubmit => Map is { Start: not null, Stops.Count: > 0 } map && map.Stops.All(stop => stop.IsPlaced);
+    private RouteDetailsInput? Details { get; set; }
+    private IReadOnlyList<DriverChoice> Drivers { get; set; } = [];
 
     private int loadedRouteId;
 
@@ -291,7 +287,6 @@
         Pending = null;
         Editing = null;
         PlacingStopId = null;
-        PlacingHome = false;
         return RunAsync(LoadAsync);
     }
 
@@ -304,13 +299,6 @@
     private async Task OnMapClickedAsync(MapPoint point)
     {
         if (Busy || Map?.CanEdit != true) return;
-        if (PlacingHome)
-        {
-            PlacingHome = false;
-            await ChangeAsync(() => Maps.SetDriverHomeAsync(point.Latitude, point.Longitude), "Home saved. Times were recalculated.", refit: true);
-            return;
-        }
-
         if (PlacingStopId is int stopId)
         {
             PlacingStopId = null;
@@ -343,24 +331,39 @@
     {
         Pending = null;
         Editing = null;
-        PlacingHome = false;
         PlacingStopId = stopId;
     }
 
-    private void StartPlacingHome()
+    private Task ToggleDetailsAsync()
     {
-        Pending = null;
-        Editing = null;
-        PlacingStopId = null;
-        PlacingHome = true;
+        if (Details is not null || Map is null)
+        {
+            Details = null;
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(async () =>
+        {
+            Drivers = await Maps.ListDriverChoicesAsync(RouteId);
+            Details = new RouteDetailsInput
+            {
+                Name = Map.Name, StartArea = Map.StartArea ?? "", Description = Map.Description, DriverId = Map.DriverId
+            };
+        });
     }
 
-    private void ToggleDetails() => Details = Details is not null || Map is null ? null
-        : new DriverRouteInput { Name = Map.Name, StartArea = Map.StartArea ?? "", Description = Map.Description };
+    private Task SaveDetailsAsync() => ChangeAsync(() => Maps.UpdateRouteAsync(RouteId, Details!), "Route details saved.");
+    private Task PutInServiceAsync() => ChangeAsync(() => Routes.ApproveAsync(RouteId),
+        "The route is in service. Students living near its stops can now be given them.");
+    private Task TakeOutOfServiceAsync() => ChangeAsync(() => Routes.DisapproveAsync(RouteId, null), "The route is out of service.");
 
-    private Task SaveDetailsAsync() => ChangeAsync(() => Maps.UpdateDriverRouteAsync(RouteId, Details!), "Route details saved.");
-    private Task SubmitAsync() => ChangeAsync(() => Maps.SubmitRouteAsync(RouteId), "Route submitted. The transport office will review it.");
-    private Task ReopenAsync() => ChangeAsync(() => Maps.ReopenRouteAsync(RouteId), "Your route is open for changes. Submit it again when you are done.");
+    /// <summary>How the route stands, in the office's words.</summary>
+    public static string StatusLabel(RouteMapData map) => map.IsActive ? "In service" : map.Approval switch
+    {
+        ApprovalStatus.Pending => "Waiting for approval",
+        ApprovalStatus.Rejected => "Out of service",
+        _ => "Being planned"
+    };
 
     private Task AddAsync()
     {
@@ -373,7 +376,7 @@
     private Task MoveAsync(int id, bool earlier) => ChangeAsync(() => Maps.MoveStopAsync(RouteId, id, earlier), "Stop order updated. Times were recalculated.");
     private Task RemoveAsync(int id) => ChangeAsync(() => Maps.DeleteStopAsync(RouteId, id), "Stop removed.");
     private Task ArrangeAsync() => ChangeAsync(() => Maps.ArrangeStopsAsync(RouteId),
-        "Stops arranged in the shortest order from your home. The road route and times were recalculated.");
+        "Stops arranged in the shortest order to campus. The road route and times were recalculated.");
     private Task RecalculateAsync() => ChangeAsync(() => Maps.RecalculateAsync(RouteId), "Route recalculated.", reportRoad: true);
 
     /// <summary>

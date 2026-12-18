@@ -8,61 +8,33 @@
 <PageTitle>My route | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="My route" Description="Plan your route from home through your stops to Air University, then send it to the transport office for approval." />
+    <PageHeader Title="My route" Description="The route the transport office assigned to you: its stops in order, the road to Air University and the times at each stop." />
     <OperationFeedback Errors="Errors" />
-    @if (Loading)
+    @if (Loading && Errors.Count == 0)
     {
         <LoadingStatus Message="Loading your route…" />
     }
-    else if (Setup?.RouteId is int routeId)
+    else if (RouteId is int routeId)
     {
         <RouteStopEditor RouteId="routeId" />
     }
-    else if (Setup is not null)
+    else if (Errors.Count == 0)
     {
-        <section class="portal-panel editor-panel" aria-labelledby="new-route-heading">
-            <h2 id="new-route-heading">Create your route</h2>
-            <p class="panel-intro">
-                Name your route and the area it starts from. Next you set your home and your stops on the map, and TransitX works
-                out the road route and pickup times. The transport office approves the route before students can ride it.
-            </p>
-            <EditForm Model="NewRoute" OnValidSubmit="CreateAsync" class="portal-form">
-                <DataAnnotationsValidator />
-                <fieldset disabled="@Busy">
-                    <div class="editor-grid">
-                        <div><label for="route-name">Route name</label>
-                            <InputText id="route-name" @bind-Value="NewRoute.Name" placeholder="For example, Bahria Town to Air University" />
-                            <ValidationMessage For="() => NewRoute.Name" /></div>
-                        <div><label for="route-start">Starting area</label>
-                            <InputText id="route-start" @bind-Value="NewRoute.StartArea" placeholder="For example, Bahria Town Phase 4" />
-                            <ValidationMessage For="() => NewRoute.StartArea" /></div>
-                    </div>
-                    <label for="route-description">Description (optional)</label>
-                    <InputTextArea id="route-description" @bind-Value="NewRoute.Description" />
-                    <div class="editor-actions">
-                        <button class="btn btn-primary" type="submit"><Icon Name="route" Size="18" /> Create route</button>
-                    </div>
-                </fieldset>
-            </EditForm>
+        <section class="portal-panel empty-feature">
+            <Icon Name="route" Size="36" />
+            <h2>No route assigned yet</h2>
+            <p>The transport office plans each route and assigns its driver. Your route, its stops and its times appear here once they do.</p>
         </section>
     }
 </main>
 
 @code {
-    private DriverSetup? Setup { get; set; }
-    private DriverRouteInput NewRoute { get; set; } = new();
+    private int? RouteId { get; set; }
     private bool Loading { get; set; } = true;
 
     protected override Task OnInitializedAsync() => RunAsync(async () =>
     {
-        Setup = await Maps.GetDriverSetupAsync();
+        RouteId = (await Maps.GetDriverRouteAsync())?.RouteId;
         Loading = false;
-    });
-
-    private Task CreateAsync() => RunAsync(async () =>
-    {
-        Errors = await Maps.CreateDriverRouteAsync(NewRoute);
-        if (Errors.Count > 0) return;
-        Setup = await Maps.GetDriverSetupAsync();
     });
 }

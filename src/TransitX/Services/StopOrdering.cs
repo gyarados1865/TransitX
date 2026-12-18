@@ -1,41 +1,48 @@
 namespace TransitX.Services;
 
 /// <summary>
-/// Finds the shortest order to visit a route's stops between a fixed start (the driver's home) and a fixed end (campus),
-/// by straight-line distance. Exact for up to 12 stops; above that, nearest-neighbour improved by 2-opt.
+/// Finds the shortest order to visit a route's stops before a fixed end (campus), by straight-line distance. The run may start
+/// at a fixed point, or at no point, when it begins at whichever stop makes it shortest. Exact for up to 12 stops; above
+/// that, nearest-neighbour improved by 2-opt.
 /// </summary>
 public static class StopOrdering
 {
     private const int ExactLimit = 12;
 
-    /// <summary>The indexes of <paramref name="stops"/> in the order to visit them.</summary>
-    public static int[] Shortest(GeoPoint start, IReadOnlyList<GeoPoint> stops, GeoPoint end)
+    /// <summary>The indexes of <paramref name="stops"/> in the order to visit them; a null start lets the run begin at any stop.</summary>
+    public static int[] Shortest(GeoPoint? start, IReadOnlyList<GeoPoint> stops, GeoPoint end)
     {
         var count = stops.Count;
         if (count <= 1) return [.. Enumerable.Range(0, count)];
-        // Point 0 is the start, 1..count the stops, count + 1 the end.
-        GeoPoint[] points = [start, .. stops, end];
+        // Point 0 is the start, 1..count the stops, count + 1 the end. Without a start, leaving point 0 costs nothing.
+        GeoPoint[] points = [start ?? end, .. stops, end];
         var distance = new double[count + 2, count + 2];
         for (var from = 0; from < points.Length; from++)
         {
-            for (var to = 0; to < points.Length; to++) distance[from, to] = Geo.DistanceMeters(points[from], points[to]);
+            for (var to = 0; to < points.Length; to++)
+            {
+                distance[from, to] = from == 0 && start is null ? 0 : Geo.DistanceMeters(points[from], points[to]);
+            }
         }
 
-        return count <= ExactLimit ? Exact(distance, count) : Improve(distance, NearestNeighbour(distance, count));
+        if (count <= ExactLimit) return Exact(distance, count);
+        // Without a start, the greedy pass begins at the stop farthest from the end.
+        var first = start is null ? Enumerable.Range(0, count).MaxBy(stop => distance[stop + 1, count + 1]) : (int?)null;
+        return Improve(distance, NearestNeighbour(distance, count, first));
     }
 
-    /// <summary>The total length of visiting the stops in this order, from start to end.</summary>
-    public static double Length(GeoPoint start, IReadOnlyList<GeoPoint> stops, GeoPoint end, IReadOnlyList<int> order)
+    /// <summary>The total length of visiting the stops in this order, from the start, or from the first stop when there is none, to the end.</summary>
+    public static double Length(GeoPoint? start, IReadOnlyList<GeoPoint> stops, GeoPoint end, IReadOnlyList<int> order)
     {
         var total = 0d;
         var previous = start;
         foreach (var index in order)
         {
-            total += Geo.DistanceMeters(previous, stops[index]);
+            if (previous is { } from) total += Geo.DistanceMeters(from, stops[index]);
             previous = stops[index];
         }
 
-        return total + Geo.DistanceMeters(previous, end);
+        return previous is { } last ? total + Geo.DistanceMeters(last, end) : total;
     }
 
     // Held-Karp: best[set, last] is the shortest path from the start through the stops in set, ending at last.
@@ -84,14 +91,15 @@ public static class StopOrdering
         return order;
     }
 
-    private static int[] NearestNeighbour(double[,] distance, int count)
+    private static int[] NearestNeighbour(double[,] distance, int count, int? first)
     {
         var visited = new bool[count];
         var order = new int[count];
         var at = 0;
         for (var position = 0; position < count; position++)
         {
-            var next = Enumerable.Range(0, count).Where(stop => !visited[stop]).MinBy(stop => distance[at, stop + 1]);
+            var next = position == 0 && first is int chosen ? chosen
+                : Enumerable.Range(0, count).Where(stop => !visited[stop]).MinBy(stop => distance[at, stop + 1]);
             visited[next] = true;
             order[position] = next;
             at = next + 1;
