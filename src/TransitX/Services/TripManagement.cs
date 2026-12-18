@@ -8,8 +8,8 @@ using TransitX.ViewModels;
 namespace TransitX.Services;
 
 /// <summary>
-/// Trips. A driver requests trips from their approved schedules with their own bus; the transport office approves, disapproves
-/// or deletes them. Only approved trips run, and only the driver starts, finishes or cancels them.
+/// Trips. The transport office assigns a route's morning and evening runs to its driver and bus, and can cancel or delete them.
+/// Only the driver starts, finishes or cancels a trip while it runs.
 /// </summary>
 public sealed class TripManagement(PortalAccess access, IDbContextFactory<ApplicationDbContext> contexts, TransportClock clock)
 {
@@ -47,116 +47,114 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
             .ThenByDescending(trip => trip.Id)).GetPageAsync(page);
     }
 
-    /// <summary>What the signed-in driver needs to request trips: their bus and the approved schedules on their route.</summary>
-    public async Task<DriverTripOptions> GetDriverOptionsAsync()
+    /// <summary>Routes in service that the office can assign trips on, with their driver, bus and schedules.</summary>
+    public async Task<TripAssignOptions> GetAssignOptionsAsync()
     {
-        var user = await access.RequireRoleAsync(PortalRoles.Driver);
+        await access.RequireRoleAsync(PortalRoles.Admin);
         await using var db = await contexts.CreateDbContextAsync();
-        var driver = await db.Drivers.AsNoTracking().Where(record => record.UserId == user && record.IsActive)
-            .Select(record => new
-            {
-                record.RouteId,
-                RouteApproved = record.Route != null && record.Route.Approval == ApprovalStatus.Approved,
-                Bus = record.Bus == null ? null : record.Bus.RegistrationNumber,
-                BusActive = record.Bus != null && record.Bus.Status == BusStatus.Active
-            }).SingleOrDefaultAsync() ?? throw new UnauthorizedAccessException();
-        var schedules = driver.RouteId is int routeId && driver.RouteApproved
-            ? await db.Schedules.AsNoTracking().Where(schedule => schedule.RouteId == routeId && schedule.IsActive)
-                .OrderBy(schedule => schedule.Direction).ThenBy(schedule => schedule.DepartureTime)
-                .Select(schedule => new TripScheduleOption(schedule.Id, schedule.Direction, schedule.DepartureTime,
-                    schedule.ExpectedArrivalTime, schedule.OperatingDays)).ToListAsync()
-            : [];
-        return new(driver.RouteId is not null, driver.RouteApproved, driver.Bus, driver.BusActive, schedules, Today);
+        var routes = await db.Routes.AsNoTracking().Where(route => route.IsActive).OrderBy(route => route.RouteName)
+            .Select(route => new TripRouteOption(route.Id, route.RouteName,
+                db.Drivers.Where(driver => driver.RouteId == route.Id && driver.IsActive).Select(driver => driver.User.FullName).FirstOrDefault(),
+                db.Drivers.Where(driver => driver.RouteId == route.Id && driver.IsActive && driver.Bus != null)
+                    .Select(driver => driver.Bus!.RegistrationNumber).FirstOrDefault(),
+                db.Schedules.Where(schedule => schedule.RouteId == route.Id && schedule.IsActive).OrderBy(schedule => schedule.Direction)
+                    .Select(schedule => new TripScheduleOption(schedule.Id, schedule.Direction, schedule.DepartureTime,
+                        schedule.ExpectedArrivalTime, schedule.OperatingDays)).ToList()))
+            .ToListAsync();
+        return new(routes, Today);
     }
 
     /// <summary>
-    /// Requests a trip on every day the schedule runs between the two dates, with the driver's bus. Days that clash with
-    /// another trip for the bus or the driver are skipped and reported; the rest wait for the office.
+    /// Assigns a route's morning run, evening run or both to its driver and bus on every day the schedules run between the two
+    /// dates. Trips are in service at once. Days that clash with another trip for the bus or the driver are skipped and reported.
     /// </summary>
-    public async Task<TripRequestResult> RequestAsync(TripRequest input)
+    public async Task<TripRequestResult> AssignAsync(TripRequest input)
     {
-        var user = await access.RequireRoleAsync(PortalRoles.Driver);
+        await access.RequireRoleAsync(PortalRoles.Admin);
         var errors = InputValidation.GetErrors(input);
         if (errors.Count > 0) return new(0, [], errors);
         var from = input.From!.Value;
         var to = input.To ?? from;
         if (to < from) return new(0, [], ["The last date must be on or after the first date."]);
-        if (from < Today) return new(0, [], ["Trips can only be requested from today onwards."]);
-        if (to.DayNumber - from.DayNumber >= MaxDaysPerRequest) return new(0, [], [$"Request at most {MaxDaysPerRequest} days at a time."]);
+        if (from < Today) return new(0, [], ["Trips can only be assigned from today onwards."]);
+        if (to.DayNumber - from.DayNumber >= MaxDaysPerRequest) return new(0, [], [$"Assign at most {MaxDaysPerRequest} days at a time."]);
 
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var driver = await db.Drivers.AsNoTracking().Where(record => record.UserId == user && record.IsActive)
-            .Select(record => new { record.Id, record.RouteId, record.BusId, record.User.FullName }).SingleOrDefaultAsync()
-            ?? throw new UnauthorizedAccessException();
-        if (driver.BusId is not int busId) return new(0, [], ["You have no bus yet. You are given one as soon as a bus is free."]);
+        await TransportLocks.RouteAsync(db, input.RouteId);
+        var route = await db.Routes.AsNoTracking().Where(record => record.Id == input.RouteId && record.IsActive)
+            .Select(record => new { record.Id, record.RouteName }).SingleOrDefaultAsync();
+        if (route is null) return new(0, [], ["Choose a route in service."]);
+        var driver = await db.Drivers.AsNoTracking().Where(record => record.RouteId == route.Id && record.IsActive && record.User.IsActive)
+            .Select(record => new { record.Id, record.UserId, record.BusId }).SingleOrDefaultAsync();
+        if (driver is null) return new(0, [], ["Assign a driver to the route first."]);
+        if (driver.BusId is not int busId) return new(0, [], ["The route's driver has no bus yet. Add a bus on the Buses page."]);
         await TransportLocks.DriverAsync(db, driver.Id);
         await TransportLocks.BusAsync(db, busId);
-        await TransportLocks.ScheduleAsync(db, input.ScheduleId);
         if (!await db.Buses.AnyAsync(bus => bus.Id == busId && bus.Status == BusStatus.Active))
         {
-            return new(0, [], ["Your bus is not in service. Ask the transport office about it."]);
+            return new(0, [], ["The driver's bus is not in service."]);
         }
 
-        var schedule = await db.Schedules.AsNoTracking().Where(record => record.Id == input.ScheduleId && record.RouteId == driver.RouteId &&
-                record.IsActive && record.Route.IsActive)
-            .Select(record => new { record.Id, record.RouteId, record.Route.RouteName, record.DepartureTime, record.ExpectedArrivalTime,
-                record.OperatingDays, record.Direction }).SingleOrDefaultAsync();
-        if (schedule is null) return new(0, [], ["Choose one of your approved schedules."]);
+        var schedules = await db.Schedules.AsNoTracking().Where(schedule => schedule.RouteId == route.Id && schedule.IsActive &&
+                (input.Runs == TripRuns.Both || schedule.Direction == (input.Runs == TripRuns.Morning ? TripDirection.ToCampus : TripDirection.FromCampus)))
+            .OrderBy(schedule => schedule.Direction).ToListAsync();
+        if (schedules.Count == 0) return new(0, [], [$"Add {RunsText(input.Runs)} schedule to {route.RouteName} on the Schedules page first."]);
 
         var created = new List<Trip>();
         var skipped = new List<DateOnly>();
         for (var day = from; day <= to; day = day.AddDays(1))
         {
-            if (!schedule.OperatingDays.HasFlag(DayOf(day))) continue;
-            var trip = new Trip
+            foreach (var schedule in schedules.Where(schedule => schedule.OperatingDays.HasFlag(DayOf(day))))
             {
-                BusId = busId, DriverId = driver.Id, RouteId = schedule.RouteId, ScheduleId = schedule.Id, TripDate = day,
-                StartTime = schedule.DepartureTime, EndTime = schedule.ExpectedArrivalTime,
-                Approval = ApprovalStatus.Pending, SubmittedAt = DateTimeOffset.UtcNow
-            };
-            // Each day gets its own savepoint, so a clash skips that day and keeps the others.
-            await transaction.CreateSavepointAsync("trip");
-            db.Trips.Add(trip);
-            try
-            {
-                await db.SaveChangesAsync();
-                created.Add(trip);
-            }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.ExclusionViolation })
-            {
-                await transaction.RollbackToSavepointAsync("trip");
-                db.Entry(trip).State = EntityState.Detached;
-                skipped.Add(day);
+                var trip = new Trip
+                {
+                    BusId = busId, DriverId = driver.Id, RouteId = route.Id, ScheduleId = schedule.Id, TripDate = day,
+                    StartTime = schedule.DepartureTime, EndTime = schedule.ExpectedArrivalTime,
+                    Approval = ApprovalStatus.Approved, ReviewedAt = DateTimeOffset.UtcNow
+                };
+                // Each trip gets its own savepoint, so a clash skips that trip and keeps the others.
+                await transaction.CreateSavepointAsync("trip");
+                db.Trips.Add(trip);
+                try
+                {
+                    await db.SaveChangesAsync();
+                    created.Add(trip);
+                }
+                catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+                    { SqlState: PostgresErrorCodes.ExclusionViolation })
+                {
+                    await transaction.RollbackToSavepointAsync("trip");
+                    db.Entry(trip).State = EntityState.Detached;
+                    if (!skipped.Contains(day)) skipped.Add(day);
+                }
             }
         }
 
         if (created.Count == 0)
         {
             return new(0, skipped, [skipped.Count == 0
-                ? "The schedule does not run on any of those days."
-                : "You or your bus already have a trip at that time on every one of those days."]);
+                ? "The route's schedules do not run on any of those days."
+                : "The driver or the bus already has a trip at those times on every one of those days."]);
         }
 
-        var span = created.Count == 1 ? $"{created[0].TripDate:ddd d MMM}" : $"{created[0].TripDate:d MMM} to {created[^1].TripDate:d MMM}";
-        await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Trip, "Trips waiting for approval",
-            $"{driver.FullName} requested {created.Count} {(created.Count == 1 ? "trip" : "trips")} on {schedule.RouteName}, {span}, " +
-            $"leaving at {schedule.DepartureTime:HH\\:mm}.", "/admin/trips");
+        var span = created[0].TripDate == created[^1].TripDate ? $"{created[0].TripDate:ddd d MMM}" : $"{created[0].TripDate:d MMM} to {created[^1].TripDate:d MMM}";
+        var count = $"{created.Count} {(created.Count == 1 ? "trip" : "trips")}";
+        await NotificationService.QueueAsync(db, [driver.UserId], NotificationKinds.Trip, "Trips assigned",
+            $"The transport office assigned you {count} on {route.RouteName}, {span}.", "/driver/trips");
+        await NotificationService.QueueForRouteStudentsAsync(db, route.Id, NotificationKinds.Trip, "New trips on your route",
+            $"{route.RouteName} runs {span}.", "/student/trips");
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return new(created.Count, skipped, []);
     }
 
-    /// <summary>Removes one of the driver's own trips that is waiting or was not approved.</summary>
-    public async Task<IReadOnlyList<string>> WithdrawAsync(int id)
+    private static string RunsText(TripRuns runs) => runs switch
     {
-        var user = await access.RequireRoleAsync(PortalRoles.Driver);
-        await using var db = await contexts.CreateDbContextAsync();
-        var deleted = await db.Trips.Where(trip => trip.Id == id && trip.Approval != ApprovalStatus.Approved &&
-            trip.Driver.UserId == user && trip.Driver.IsActive).ExecuteDeleteAsync();
-        return deleted == 1 ? [] : ["Only your own trips that are waiting or were not approved can be withdrawn."];
-    }
+        TripRuns.Morning => "a morning",
+        TripRuns.Evening => "an evening",
+        _ => "a morning or evening"
+    };
 
     /// <summary>Cancels one of the driver's own approved trips before it starts, and tells its riders and the office.</summary>
     public async Task<IReadOnlyList<string>> CancelAsync(int id)
@@ -172,10 +170,10 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
         var cancelled = await db.Trips.Where(trip => trip.Id == id)
             .Select(trip => new { trip.RouteId, Route = trip.Route.RouteName, Driver = trip.Driver.User.FullName, trip.TripDate, trip.StartTime })
             .SingleAsync();
-        var body = $"The {cancelled.Route} trip on {cancelled.TripDate:ddd d MMM} at {cancelled.StartTime:HH\\:mm} was cancelled.";
+        var body = $"The {cancelled.Route} trip on {cancelled.TripDate:ddd d MMM} at {TimeText.Of(cancelled.StartTime)} was cancelled.";
         await NotificationService.QueueForRouteStudentsAsync(db, cancelled.RouteId, NotificationKinds.Trip, "Trip cancelled", body, "/student/trips");
         await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Trip, "Trip cancelled by its driver",
-            $"{cancelled.Driver} cancelled the {cancelled.Route} trip on {cancelled.TripDate:ddd d MMM} at {cancelled.StartTime:HH\\:mm}.", "/admin/trips");
+            $"{cancelled.Driver} cancelled the {cancelled.Route} trip on {cancelled.TripDate:ddd d MMM} at {TimeText.Of(cancelled.StartTime)}.", "/admin/trips");
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return [];
@@ -220,8 +218,8 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
         trip.Approval = ApprovalStatus.Rejected;
         trip.ReviewNote = ReviewText.Note(note);
         return [];
-    }, "Trip not approved", trip => ReviewText.Rejected($"Your trip on {When(trip)} was not approved", trip.ReviewNote,
-        "You can withdraw it and request another."));
+    }, "Trip cancelled", trip => ReviewText.Rejected($"Your trip on {When(trip)} was cancelled by the transport office", trip.ReviewNote,
+        "It no longer appears among your upcoming trips."));
 
     /// <summary>Deletes a trip that never started, so it has no boarding list or attendance.</summary>
     public async Task<IReadOnlyList<string>> DeleteAsync(int id)
@@ -288,8 +286,8 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
             await NotificationService.QueueAsync(db, riders, NotificationKinds.Trip,
                 next == TripStatus.InProgress ? "Your bus is on the way" : "Trip completed",
                 next == TripStatus.InProgress
-                    ? $"The {moved.StartTime:HH\\:mm} {moved.Route} trip has started."
-                    : $"The {moved.StartTime:HH\\:mm} {moved.Route} trip has finished.",
+                    ? $"The {TimeText.Of(moved.StartTime)} {moved.Route} trip has started."
+                    : $"The {TimeText.Of(moved.StartTime)} {moved.Route} trip has finished.",
                 "/student");
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -322,7 +320,7 @@ public sealed class TripManagement(PortalAccess access, IDbContextFactory<Applic
 
     private DateOnly Today => DateOnly.FromDateTime(clock.Now.DateTime);
 
-    private static string When(Trip trip) => $"{trip.TripDate:ddd d MMM} from {trip.StartTime:HH\\:mm} to {trip.EndTime:HH\\:mm}";
+    private static string When(Trip trip) => $"{trip.TripDate:ddd d MMM} from {TimeText.Of(trip.StartTime)} to {TimeText.Of(trip.EndTime)}";
 
     /// <summary>The operating-day flag for a date, with Monday as the lowest bit.</summary>
     public static OperatingDays DayOf(DateOnly date) => (OperatingDays)(1 << (((int)date.DayOfWeek + 6) % 7));
@@ -344,14 +342,13 @@ public sealed record TripRow(int Id, int RouteId, string Route, int BusId, strin
 
 public sealed record TripScheduleOption(int Id, TripDirection Direction, TimeOnly Start, TimeOnly End, OperatingDays Days)
 {
-    public string Label => $"{(Direction == TripDirection.ToCampus ? "Morning, home to campus" : "Evening, campus to home")}: " +
-        $"{Start:HH\\:mm} to {End:HH\\:mm}, {RouteTimetable.Days(Days)}";
+    public string Label => $"{(Direction == TripDirection.ToCampus ? "Morning, to campus" : "Evening, from campus")}: " +
+        $"{TimeText.Of(Start)} to {TimeText.Of(End)}, {RouteTimetable.Days(Days)}";
 }
 
-public sealed record DriverTripOptions(bool HasRoute, bool RouteApproved, string? Bus, bool BusActive,
-    IReadOnlyList<TripScheduleOption> Schedules, DateOnly Today)
-{
-    public bool CanRequest => RouteApproved && BusActive && Schedules.Count > 0;
-}
+/// <summary>A route in service the office can assign trips on.</summary>
+public sealed record TripRouteOption(int Id, string Name, string? Driver, string? Bus, IReadOnlyList<TripScheduleOption> Schedules);
+
+public sealed record TripAssignOptions(IReadOnlyList<TripRouteOption> Routes, DateOnly Today);
 
 public sealed record TripRequestResult(int Created, IReadOnlyList<DateOnly> Skipped, IReadOnlyList<string> Errors);

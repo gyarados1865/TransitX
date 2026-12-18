@@ -1,5 +1,12 @@
 # Changelog
 
+## Fixed university hours, assigned by the office
+
+- Every morning run reaches Air University at 9:00 AM. Its start and each pickup are worked back from the road travel time between stops (a bus is taken as 25% slower than a car, with a minute at each stop). Every evening run leaves at 4:00 PM, and each drop-off is worked forward. The two directions are calculated separately. Nothing is typed in, and the hours can be changed under `Campus` in the settings.
+- The office adds each route's morning and evening schedules on the Schedules page, and can take them out of service, put them back or delete them. It assigns trips on the Trips page by route, morning, evening or both, for a date or a range, using the route's driver and bus. Drivers no longer request schedules or trips: they see them, and start, complete or cancel their trips.
+- When a route's stops change, its schedules and the trips still to run move to the new times, and riders are told. A route too long to reach campus by 9:00 AM from a 6:00 AM first pickup, or to finish its evening run by 7:00 PM, is refused with the reason. The editor shows a warning and the office is notified, so it can change the route.
+- The route editor, the driver's route and riders pages, and the student's route page show each stop's morning pickup and evening drop-off times.
+
 ## Place search on the stop map
 
 - The office's stop editor has a **Find a place** search. Type a place, road, area, market or landmark and choose one of the matches inside the service area. The map moves there and a new stop starts at that point, already named after the place and its address.

@@ -4,15 +4,64 @@
 @inherits ManagementPage
 @using TransitX.Models
 @using TransitX.Services
+@using TransitX.ViewModels
 @inject ScheduleManagement ScheduleService
 
 <PageTitle>Schedules | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Schedules" Description="Drivers request their morning and evening runs. Approve, disapprove or delete each request." />
+    <PageHeader Title="Schedules" Description="Add each route's morning and evening runs. Morning runs reach Air University at 9:00 AM and evening runs leave at 4:00 PM; the start and every stop's time are worked out from the route." />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
+    <section class="portal-panel editor-panel" aria-labelledby="schedule-form-heading">
+        <h2 id="schedule-form-heading">Add a schedule</h2>
+        @if (Routes.All(route => !route.IsActive))
+        {
+            <p class="text-secondary mb-0">Put a route in service on the <a href="/admin/routes">Routes</a> page before adding its schedules.</p>
+        }
+        else
+        {
+            <EditForm Model="Editor" OnValidSubmit="AddAsync" class="portal-form" @key="Editor">
+                <DataAnnotationsValidator /><ValidationSummary />
+                <fieldset disabled="@Busy">
+                    <div class="editor-grid">
+                        <div><label for="schedule-route">Route</label>
+                            <InputSelect id="schedule-route" class="form-select" @bind-Value="Editor.RouteId">
+                                <option value="0">Choose a route in service</option>
+                                @foreach (var route in Routes.Where(route => route.IsActive))
+                                {
+                                    <option value="@route.Id">@route.Name</option>
+                                }
+                            </InputSelect></div>
+                    </div>
+                    <fieldset class="direction-choice mt-3">
+                        <legend class="fs-6 fw-semibold">Run</legend>
+                        <InputRadioGroup @bind-Value="Editor.Direction">
+                            <label class="direction-option"><InputRadio Value="@TripDirection.ToCampus" />
+                                <span><strong>Morning</strong><small>First stop to Air University, arriving 9:00 AM</small></span></label>
+                            <label class="direction-option"><InputRadio Value="@TripDirection.FromCampus" />
+                                <span><strong>Evening</strong><small>Leaves Air University at 4:00 PM, stops in reverse</small></span></label>
+                        </InputRadioGroup>
+                    </fieldset>
+                    <fieldset class="mt-3">
+                        <legend class="fs-6 fw-semibold">Operating days</legend>
+                        @foreach (var day in Days)
+                        {
+                            <div class="form-check form-check-inline">
+                                <input type="checkbox" class="form-check-input" id="@($"day-{day}")" checked="@Editor.Days.HasFlag(day)"
+                                       @onchange="eventArgs => ToggleDay(day, eventArgs.Value is true)" />
+                                <label class="form-check-label" for="@($"day-{day}")">@day</label>
+                            </div>
+                        }
+                    </fieldset>
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" type="submit"><Icon Name="check" Size="18" /> Add schedule</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        }
+    </section>
     <section class="portal-panel" aria-labelledby="schedule-register">
-        <h2 id="schedule-register">Schedule requests</h2>
+        <h2 id="schedule-register">All schedules</h2>
         <form class="filter-bar" @onsubmit="() => LoadPageAsync(1)" @onsubmit:preventDefault>
             <div><label for="schedule-filter-route">Route</label>
                 <select class="form-select" id="schedule-filter-route" @bind="RouteFilter">
@@ -22,12 +71,12 @@
                         <option value="@route.Id">@route.Name</option>
                     }
                 </select></div>
-            <div><label for="schedule-approval">Approval</label>
+            <div><label for="schedule-approval">Status</label>
                 <select id="schedule-approval" class="form-select" @bind="ApprovalFilter">
                     <option value="">All schedules</option>
+                    <option value="@ApprovalStatus.Approved">In service</option>
+                    <option value="@ApprovalStatus.Rejected">Out of service</option>
                     <option value="@ApprovalStatus.Pending">Waiting for approval</option>
-                    <option value="@ApprovalStatus.Approved">Approved</option>
-                    <option value="@ApprovalStatus.Rejected">Not approved</option>
                 </select></div>
             <button class="btn btn-outline-primary" type="submit" disabled="@Busy">Filter</button>
         </form>
@@ -41,10 +90,10 @@
         }
         else if (Page is not null)
         {
-            <div class="table-responsive" role="region" tabindex="0" aria-label="Schedule requests">
+            <div class="table-responsive" role="region" tabindex="0" aria-label="Schedules">
                 <table class="table portal-table">
-                    <thead><tr><th scope="col">Route</th><th scope="col">Driver</th><th scope="col">Direction</th><th scope="col">Departure</th>
-                        <th scope="col">Arrival</th><th scope="col">Days</th><th scope="col">Approval</th><th scope="col">Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Route</th><th scope="col">Driver</th><th scope="col">Run</th><th scope="col">Leaves</th>
+                        <th scope="col">Arrives</th><th scope="col">Days</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                         @foreach (var schedule in Page.Items)
                         {
@@ -52,17 +101,26 @@
                                 <th scope="row">@schedule.Route</th>
                                 <td>@(schedule.Driver ?? "–")</td>
                                 <td>@(schedule.Direction == TripDirection.ToCampus ? "Morning, to campus" : "Evening, from campus")</td>
-                                <td>@schedule.Departure.ToString("HH:mm")</td>
-                                <td>@schedule.Arrival.ToString("HH:mm") @(schedule.Arrival < schedule.Departure ? "(next day)" : null)</td>
+                                <td>@TimeText.Of(schedule.Departure)</td>
+                                <td>@TimeText.Of(schedule.Arrival)</td>
                                 <td>@RouteTimetable.Days(schedule.Days)</td>
-                                <td><RecordStatus Status="schedule.Approval" />
+                                <td>@if (schedule.Approval == ApprovalStatus.Pending)
+                                    {
+                                        <RecordStatus Status="schedule.Approval" />
+                                    }
+                                    else
+                                    {
+                                        <span class="record-status @(schedule.IsActive ? "status-good" : "status-muted")">@(schedule.IsActive ? "In service" : "Out of service")</span>
+                                    }
                                     @if (schedule.ReviewNote is not null)
                                     {
                                         <span class="review-note">@schedule.ReviewNote</span>
                                     }
                                 </td>
                                 <td class="table-actions">
-                                    <ReviewButtons Approval="schedule.Approval" Disabled="Busy"
+                                    <a class="btn btn-sm btn-outline-secondary" href="@($"/admin/routes?route={schedule.RouteId}")">Stop times</a>
+                                    <ReviewButtons Approval="schedule.Approval" Disabled="Busy" AllowRestore="true"
+                                                   WithdrawLabel="Take out of service" RestoreLabel="Put back in service"
                                                    ItemName="@ScheduleManagement.Describe(schedule.Direction, schedule.Departure, schedule.Days)"
                                                    Approved="() => ApproveAsync(schedule.Id)" Disapproved="note => DisapproveAsync(schedule.Id, note)"
                                                    Deleted="() => DeleteAsync(schedule.Id)" />
@@ -82,6 +140,20 @@
     private TablePage<ScheduleRow>? Page { get; set; }
     private int RouteFilter { get; set; }
     private string? ApprovalFilter { get; set; }
+    private ScheduleInput Editor { get; set; } = new();
+    private static readonly OperatingDays[] Days = Enum.GetValues<OperatingDays>().Where(day => day != OperatingDays.None).ToArray();
+
+    private void ToggleDay(OperatingDays day, bool selected) => Editor.Days = selected ? Editor.Days | day : Editor.Days & ~day;
+
+    private Task AddAsync() => RunAsync(async () =>
+    {
+        Notice = null;
+        Errors = await ScheduleService.AddAsync(Editor);
+        if (Errors.Count > 0) return;
+        Notice = "Schedule added. The driver and the route's students were told.";
+        Editor = new() { RouteId = Editor.RouteId };
+        await ReadPageAsync(1);
+    });
 
     protected override Task OnInitializedAsync() => RunAsync(async () =>
     {
@@ -93,8 +165,8 @@
     private async Task ReadPageAsync(int page) => Page = await ScheduleService.ListAsync(RouteFilter,
         Enum.TryParse<ApprovalStatus>(ApprovalFilter, out var approval) ? approval : null, page);
 
-    private Task ApproveAsync(int id) => DecideAsync(() => ScheduleService.ApproveAsync(id), "Schedule approved. The driver and the route's students were told.");
-    private Task DisapproveAsync(int id, string? note) => DecideAsync(() => ScheduleService.DisapproveAsync(id, note), "Schedule disapproved. The driver was told.");
+    private Task ApproveAsync(int id) => DecideAsync(() => ScheduleService.ApproveAsync(id), "Schedule in service. The driver and the route's students were told.");
+    private Task DisapproveAsync(int id, string? note) => DecideAsync(() => ScheduleService.DisapproveAsync(id, note), "Schedule taken out of service. The driver was told.");
     private Task DeleteAsync(int id) => DecideAsync(() => ScheduleService.DeleteAsync(id), "Schedule deleted.");
 
     private Task DecideAsync(Func<Task<IReadOnlyList<string>>> decision, string notice) => RunAsync(async () =>

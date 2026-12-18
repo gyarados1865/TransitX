@@ -46,7 +46,7 @@
                         <span class="stop-dot">@stop.Position</span>
                         <div>
                             <h2 id="rider-stop-@stop.Id">@stop.Name</h2>
-                            <p>@(stop.Time is TimeOnly time ? $"Morning pickup {time:HH\\:mm}" : "Pickup time appears once every stop is on the map")@(stop.Location is null ? null : $" · {stop.Location}")</p>
+                            <p>@(stop.Time is TimeOnly time ? $"Morning pickup {TimeText.Of(time)} · Evening drop-off {TimeText.Of(stop.EveningTime)}" : "Pickup time appears once every stop is on the map")@(stop.Location is null ? null : $" · {stop.Location}")</p>
                         </div>
                         <span class="record-status @(riders.Count > 0 ? "status-info" : "status-muted")">@riders.Count</span>
                     </header>

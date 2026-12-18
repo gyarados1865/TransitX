@@ -17,13 +17,14 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
         OperatingDays.Thursday | OperatingDays.Friday;
 
     [DatabaseFact]
-    public async Task DriversRequestSchedulesAndTripsThatTheOfficeDecides()
+    public async Task TheOfficeAssignsSchedulesAtUniversityHoursAndTripsThatDriversRun()
     {
         await using var session = await AdminTestSession.CreateAsync(application.Services);
         var clock = application.Services.GetRequiredService<TransportClock>();
         var routing = application.Services.GetRequiredService<IOptions<RoutingOptions>>();
+        var campus = application.Services.GetRequiredService<IOptions<CampusOptions>>();
         var provisioning = new AccountProvisioning(session.Access, session.Scopes);
-        var officeSchedules = new ScheduleManagement(session.Access, session.Contexts, routing);
+        var officeSchedules = new ScheduleManagement(session.Access, session.Contexts, routing, campus);
         var officeTrips = new TripManagement(session.Access, session.Contexts, clock);
         var db = session.Database;
         var token = Guid.NewGuid().ToString("N");
@@ -36,6 +37,7 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
         var firstEmail = $"trip-a-{token}@example.test";
         var otherEmail = $"trip-b-{token}@example.test";
         var today = DateOnly.FromDateTime(clock.Now.DateTime);
+        var from = today.AddDays(7);
 
         try
         {
@@ -52,118 +54,117 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
             var other = await db.Drivers.AsNoTracking().Include(driver => driver.User).SingleAsync(driver => driver.User.Email == otherEmail);
             var firstAccess = await session.AccessForAsync(first.User);
             var otherAccess = await session.AccessForAsync(other.User);
-            var schedules = new ScheduleManagement(firstAccess, session.Contexts, routing);
-            var otherSchedules = new ScheduleManagement(otherAccess, session.Contexts, routing);
+            var schedules = new ScheduleManagement(firstAccess, session.Contexts, routing, campus);
+            var otherSchedules = new ScheduleManagement(otherAccess, session.Contexts, routing, campus);
             var trips = new TripManagement(firstAccess, session.Contexts, clock);
             var otherTrips = new TripManagement(otherAccess, session.Contexts, clock);
 
-            // Without a route there is nothing to schedule, and the office cannot request schedules or trips itself.
+            // Drivers only see schedules and trips: they cannot add, assign or decide them.
             Assert.Null((await schedules.ListMineAsync()).RouteId);
-            Assert.Contains("route", Assert.Single(await schedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 0), Weekdays))));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => officeSchedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 0), Weekdays)));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => officeTrips.RequestAsync(new TripRequest { ScheduleId = 1, From = today }));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => schedules.AddAsync(Schedule(route.Id, TripDirection.ToCampus, Weekdays)));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => trips.AssignAsync(new TripRequest { RouteId = route.Id, From = from }));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => trips.GetAssignOptionsAsync());
+            Assert.Contains("driver", Assert.Single((await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = from })).Errors));
             await db.Drivers.Where(driver => driver.Id == first.Id)
                 .ExecuteUpdateAsync(update => update.SetProperty(driver => driver.RouteId, route.Id).SetProperty(driver => driver.BusId, firstBus.Id));
             await db.Drivers.Where(driver => driver.Id == other.Id)
                 .ExecuteUpdateAsync(update => update.SetProperty(driver => driver.RouteId, otherRoute.Id).SetProperty(driver => driver.BusId, otherBus.Id));
+            Assert.Contains("schedule", Assert.Single((await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = from })).Errors));
 
-            // Schedules: arrival from the route plan, no empty days, no duplicate departures.
-            Assert.True((await schedules.ListMineAsync()).CanRequest);
-            Assert.Contains("day", Assert.Single(await schedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 0), OperatingDays.None))));
-            Assert.Empty(await schedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 0), Weekdays)));
-            Assert.Contains("already", Assert.Single(await schedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 0), OperatingDays.Monday))));
-            Assert.Empty(await schedules.RequestAsync(Schedule(TripDirection.FromCampus, new(16, 0), Weekdays | OperatingDays.Saturday)));
+            // Schedules follow the university's hours: 26 minutes of travel and waiting means leaving at 8:34 AM to arrive at
+            // 9:00 AM, and the evening run leaves at 4:00 PM. One run per direction a day, and at least one day.
+            Assert.Contains("day", Assert.Single(await officeSchedules.AddAsync(Schedule(route.Id, TripDirection.ToCampus, OperatingDays.None))));
+            Assert.Contains("route", Assert.Single(await officeSchedules.AddAsync(Schedule(0, TripDirection.ToCampus, Weekdays))));
+            Assert.Empty(await officeSchedules.AddAsync(Schedule(route.Id, TripDirection.ToCampus, Weekdays)));
+            Assert.Equal("Schedule assigned", await LatestTitleAsync(first.UserId));
+            Assert.Contains("already", Assert.Single(await officeSchedules.AddAsync(Schedule(route.Id, TripDirection.ToCampus, OperatingDays.Monday))));
+            Assert.Empty(await officeSchedules.AddAsync(Schedule(route.Id, TripDirection.FromCampus, Weekdays | OperatingDays.Saturday)));
             var mine = await schedules.ListMineAsync();
-            Assert.All(mine.Schedules, schedule => Assert.Equal((ApprovalStatus.Pending, false), (schedule.Approval, schedule.IsActive)));
+            Assert.True(mine.RouteInService);
             var morning = Assert.Single(mine.Schedules, schedule => schedule.Direction == TripDirection.ToCampus);
             var evening = Assert.Single(mine.Schedules, schedule => schedule.Direction == TripDirection.FromCampus);
-            Assert.Equal(RouteTimetable.Build(new(7, 0), TripDirection.ToCampus, route.LegSeconds!, routing.Value.DwellSeconds).Arrival, morning.Arrival);
+            Assert.Equal((new TimeOnly(8, 34), new TimeOnly(9, 0)), (morning.Departure, morning.Arrival));
+            Assert.Equal((new TimeOnly(16, 0), new TimeOnly(16, 26)), (evening.Departure, evening.Arrival));
+            Assert.All(mine.Schedules, schedule => Assert.Equal((ApprovalStatus.Approved, true), (schedule.Approval, schedule.IsActive)));
+            Assert.Equal("morning run at 8:34 AM, Mon–Fri", ScheduleManagement.Describe(morning.Direction, morning.Departure, morning.Days));
             Assert.Empty((await otherSchedules.ListMineAsync()).Schedules);
-            var officeUser = session.Principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
-            Assert.Equal(1, await db.Notifications.CountAsync(notice => notice.Title == "Schedule waiting for approval" &&
-                notice.Body.Contains(token) && notice.Body.Contains("evening") && notice.UserId == officeUser));
 
-            // The counts beside the admin menu include the requests, and only administrators get them.
-            var queue = new ReviewQueue(session.Contexts, application.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Identity.IdentityOptions>>());
-            Assert.True((await queue.GetAsync(session.Principal))!.Schedules >= 2);
-            Assert.Null(await queue.GetAsync(await session.PrincipalForAsync(first.User)));
-
-            // The office decides; drivers cannot.
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => schedules.ApproveAsync(morning.Id));
-            var waiting = await officeSchedules.ListAsync(route.Id, ApprovalStatus.Pending, 1);
-            Assert.Equal(2, waiting.Items.Count);
-            Assert.All(waiting.Items, row => Assert.Equal("Trip test driver", row.Driver));
-            Assert.Empty(await officeSchedules.ApproveAsync(morning.Id));
-            Assert.NotEmpty(await officeSchedules.ApproveAsync(morning.Id));
-            Assert.Empty(await officeSchedules.DisapproveAsync(evening.Id, "  Too late for the guards.  "));
-            Assert.Equal("Schedule not approved", await LatestTitleAsync(first.UserId));
-            mine = await schedules.ListMineAsync();
-            Assert.Equal((ApprovalStatus.Approved, true), (mine.Schedules.Single(row => row.Id == morning.Id).Approval, mine.Schedules.Single(row => row.Id == morning.Id).IsActive));
-            Assert.Equal("Too late for the guards.", mine.Schedules.Single(row => row.Id == evening.Id).ReviewNote);
-
-            // Approved schedules stay as they are; one that was turned down can change and go back, or be withdrawn.
-            Assert.NotEmpty(await schedules.RequestAsync(Schedule(TripDirection.ToCampus, new(7, 30), Weekdays, morning.Id)));
-            Assert.NotEmpty(await schedules.WithdrawAsync(morning.Id));
-            Assert.NotEmpty(await otherSchedules.WithdrawAsync(evening.Id));
-            Assert.Empty(await schedules.RequestAsync(Schedule(TripDirection.FromCampus, new(15, 30), Weekdays, evening.Id)));
-            var resent = (await schedules.ListMineAsync()).Schedules.Single(row => row.Id == evening.Id);
-            Assert.Equal((ApprovalStatus.Pending, new TimeOnly(15, 30), (string?)null), (resent.Approval, resent.Departure, resent.ReviewNote));
-            Assert.Empty(await schedules.WithdrawAsync(evening.Id));
+            // The office takes a schedule out of service and puts it back; drivers cannot.
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => schedules.DisapproveAsync(evening.Id, null));
+            Assert.Empty(await officeSchedules.DisapproveAsync(evening.Id, null));
+            Assert.Equal("Schedule out of service", await LatestTitleAsync(first.UserId));
             Assert.Single((await schedules.ListMineAsync()).Schedules);
+            Assert.Empty(await officeSchedules.ApproveAsync(evening.Id));
+            Assert.NotEmpty(await officeSchedules.ApproveAsync(evening.Id));
+            Assert.Equal(2, (await schedules.ListMineAsync()).Schedules.Count);
 
-            // Trip requests use the driver's own approved schedules and bus, on the schedule's days only.
-            var options = await trips.GetDriverOptionsAsync();
-            Assert.Equal((true, $"A-{token}"), (options.CanRequest, options.Bus));
-            Assert.Equal(morning.Id, Assert.Single(options.Schedules).Id);
-            Assert.Empty((await otherTrips.GetDriverOptionsAsync()).Schedules);
-            var from = today.AddDays(7);
-            Assert.NotEmpty((await otherTrips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = from })).Errors);
-            Assert.NotEmpty((await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = today.AddDays(-1) })).Errors);
-            Assert.NotEmpty((await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = from, To = from.AddDays(-1) })).Errors);
-            Assert.NotEmpty((await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = from, To = from.AddDays(TripManagement.MaxDaysPerRequest) })).Errors);
-            var week = await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = from, To = from.AddDays(6) });
+            // Trips go to the route's driver and bus, on the schedules' days only, in service at once.
+            var option = Assert.Single((await officeTrips.GetAssignOptionsAsync()).Routes, choice => choice.Id == route.Id);
+            Assert.Equal(("Trip test driver", $"A-{token}", 2), (option.Driver, option.Bus, option.Schedules.Count));
+            Assert.NotEmpty((await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = today.AddDays(-1) })).Errors);
+            Assert.NotEmpty((await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = from, To = from.AddDays(-1) })).Errors);
+            Assert.NotEmpty((await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = from, To = from.AddDays(TripManagement.MaxDaysPerRequest) })).Errors);
+            var week = await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, Runs = TripRuns.Morning, From = from, To = from.AddDays(6) });
             Assert.Equal((5, 0), (week.Created, week.Skipped.Count));
-            var again = await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = from, To = from.AddDays(6) });
+            Assert.Equal("Trips assigned", await LatestTitleAsync(first.UserId));
+            var again = await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, Runs = TripRuns.Morning, From = from, To = from.AddDays(6) });
             Assert.Equal((0, 5), (again.Created, again.Skipped.Count));
             Assert.Contains("already", Assert.Single(again.Errors));
+            // Both runs: the mornings already exist, so only the six evenings (Monday to Saturday) are added.
+            var both = await officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, From = from, To = from.AddDays(6) });
+            Assert.Equal((6, 5), (both.Created, both.Skipped.Count));
 
-            var requested = (await trips.ListForDriverAsync(null, 1)).Items.OrderBy(trip => trip.Date).ToList();
-            Assert.Equal(5, requested.Count);
-            Assert.All(requested, trip => Assert.Equal((ApprovalStatus.Pending, firstBus.Id, morning.Arrival), (trip.Approval, trip.BusId, trip.End)));
-            Assert.All(requested, trip => Assert.NotEqual(DayOfWeek.Saturday, trip.Date.DayOfWeek));
+            var assigned = await db.Trips.AsNoTracking().Where(trip => trip.ScheduleId == morning.Id).OrderBy(trip => trip.TripDate).ToListAsync();
+            Assert.Equal(5, assigned.Count);
+            Assert.All(assigned, trip => Assert.Equal((ApprovalStatus.Approved, firstBus.Id, first.Id, new TimeOnly(8, 34), new TimeOnly(9, 0)),
+                (trip.Approval, trip.BusId, trip.DriverId, trip.StartTime, trip.EndTime)));
+            Assert.All(assigned, trip => Assert.NotEqual(DayOfWeek.Saturday, trip.TripDate.DayOfWeek));
+            Assert.Equal(11, (await trips.ListForDriverAsync(null, 1)).Total);
             Assert.Empty((await otherTrips.ListForDriverAsync(null, 1)).Items);
-            Assert.NotEmpty(await trips.StartAsync(requested[0].Id));
 
-            // The office approves, disapproves and deletes; only approved trips run, and only their own driver runs them.
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => trips.ApproveAsync(requested[0].Id));
-            Assert.Equal(5, (await officeTrips.ListForAdminAsync(token, null, ApprovalStatus.Pending, 1)).Items.Count);
-            Assert.Empty(await officeTrips.ApproveAsync(requested[0].Id));
-            Assert.Equal("Trip approved", await LatestTitleAsync(first.UserId));
-            Assert.Empty(await officeTrips.ApproveAsync(requested[1].Id));
-            Assert.Empty(await officeTrips.DisapproveAsync(requested[2].Id, null));
-            Assert.NotEmpty(await trips.CancelAsync(requested[2].Id));
-            Assert.Equal(1, (await trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = requested[2].Date })).Created);
-            Assert.Empty(await trips.WithdrawAsync(requested[2].Id));
-            Assert.Empty(await trips.WithdrawAsync(requested[3].Id));
-            Assert.NotEmpty(await trips.WithdrawAsync(requested[0].Id));
-            Assert.NotEmpty(await otherTrips.StartAsync(requested[0].Id));
-            Assert.Empty(await trips.StartAsync(requested[0].Id));
-            Assert.NotEmpty(await trips.StartAsync(requested[1].Id));
-            Assert.NotEmpty(await officeTrips.DeleteAsync(requested[0].Id));
-            Assert.NotEmpty(await officeTrips.DisapproveAsync(requested[0].Id, null));
-            Assert.Empty(await trips.CompleteAsync(requested[0].Id));
-            Assert.Empty(await trips.CancelAsync(requested[1].Id));
-            Assert.NotEmpty(await trips.StartAsync(requested[1].Id));
-            Assert.Empty(await officeTrips.DeleteAsync(requested[4].Id));
+            // Only their own driver runs a trip, one at a time; the office cancels and deletes trips that have not run.
+            Assert.NotEmpty(await otherTrips.StartAsync(assigned[0].Id));
+            Assert.Empty(await trips.StartAsync(assigned[0].Id));
+            Assert.NotEmpty(await trips.StartAsync(assigned[1].Id));
+            Assert.NotEmpty(await officeTrips.DeleteAsync(assigned[0].Id));
+            Assert.NotEmpty(await officeTrips.DisapproveAsync(assigned[0].Id, null));
+            Assert.Empty(await trips.CompleteAsync(assigned[0].Id));
+            Assert.Empty(await trips.CancelAsync(assigned[1].Id));
+            Assert.Empty(await officeTrips.DisapproveAsync(assigned[2].Id, null));
+            Assert.Equal("Trip cancelled", await LatestTitleAsync(first.UserId));
+            Assert.Empty(await officeTrips.DeleteAsync(assigned[4].Id));
             Assert.Equal("Trip removed", await LatestTitleAsync(first.UserId));
             Assert.Contains("Trips use", Assert.Single(await officeSchedules.DeleteAsync(morning.Id)));
+            Assert.Contains("upcoming", Assert.Single(await officeSchedules.DisapproveAsync(morning.Id, null)));
 
-            // Two requests for the same run at once: one trip is created and the other request reports the clash.
+            // New travel times move the schedules and the trips still to run, keeping 9:00 AM and 4:00 PM; finished trips stay.
+            await using (var retime = await session.Contexts.CreateDbContextAsync())
+            {
+                var stored = await retime.Routes.SingleAsync(record => record.Id == route.Id);
+                stored.LegSeconds = [1200, 900];
+                await RouteMapService.RetimeAsync(retime, stored, campus.Value, routing.Value.DwellSeconds);
+                await retime.SaveChangesAsync();
+            }
+
+            mine = await schedules.ListMineAsync();
+            Assert.Equal((new TimeOnly(8, 24), new TimeOnly(9, 0)), (mine.Schedules[0].Departure, mine.Schedules[0].Arrival));
+            Assert.Equal((new TimeOnly(16, 0), new TimeOnly(16, 36)), (mine.Schedules[1].Departure, mine.Schedules[1].Arrival));
+            var times = await db.Trips.AsNoTracking().Where(trip => trip.Id == assigned[0].Id || trip.Id == assigned[3].Id)
+                .OrderBy(trip => trip.TripDate).Select(trip => trip.StartTime).ToListAsync();
+            Assert.Equal([new TimeOnly(8, 34), new TimeOnly(8, 24)], times);
+
+            // A route too long for the university's hours is refused with the reason, so the office can change its stops.
+            await db.Routes.Where(record => record.Id == otherRoute.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(record => record.LegSeconds, new[] { 11_000, 900 }));
+            Assert.Contains("before 6:00 AM", Assert.Single(await officeSchedules.AddAsync(Schedule(otherRoute.Id, TripDirection.ToCampus, Weekdays))));
+            Assert.Contains("after 7:00 PM", Assert.Single(await officeSchedules.AddAsync(Schedule(otherRoute.Id, TripDirection.FromCampus, Weekdays))));
+
+            // Two assignments for the same run at once: one trip is created and the other reports the clash.
             var day = from.AddDays(14);
             while (!Weekdays.HasFlag(TripManagement.DayOf(day))) day = day.AddDays(1);
             var raced = await Task.WhenAll(
-                trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = day }),
-                trips.RequestAsync(new TripRequest { ScheduleId = morning.Id, From = day }));
+                officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, Runs = TripRuns.Morning, From = day }),
+                officeTrips.AssignAsync(new TripRequest { RouteId = route.Id, Runs = TripRuns.Morning, From = day }));
             Assert.Single(raced, result => result.Created == 1);
             Assert.Single(raced, result => result.Created == 0 && result.Errors.Count == 1);
         }
@@ -189,7 +190,7 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
             .OrderByDescending(notice => notice.Id).Select(notice => notice.Title).FirstAsync();
     }
 
-    /// <summary>An approved route with two stops and a current plan, as a driver's route is once the office approves it.</summary>
+    /// <summary>A route in service with two stops and a current plan: 10 and 15 minutes of travel.</summary>
     private static TransportRoute Route(string name) => new()
     {
         RouteName = name, StartPoint = "Faizabad", EndPoint = "Air University", Approval = ApprovalStatus.Approved, IsActive = true,
@@ -201,6 +202,6 @@ public sealed class TripTests(WebApplicationFactory<Program> application) : ICla
         }
     };
 
-    private static ScheduleInput Schedule(TripDirection direction, TimeOnly departure, OperatingDays days, int id = 0) =>
-        new() { Id = id, Direction = direction, Departure = departure, Days = days };
+    private static ScheduleInput Schedule(int routeId, TripDirection direction, OperatingDays days) =>
+        new() { RouteId = routeId, Direction = direction, Days = days };
 }

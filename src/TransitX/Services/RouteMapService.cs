@@ -387,11 +387,12 @@ public sealed class RouteMapService(
 
     /// <summary>
     /// Plans the morning run from the first stop through every placed stop to campus, or uses a checked plan the caller
-    /// supplies, then updates schedule arrivals. Students are reassigned only while the route is in service.
+    /// supplies, then sets its schedules to the university's hours. Students are reassigned only while the route is in service.
     /// </summary>
     private async Task RefreshAsync(ApplicationDbContext db, int routeId, RoutePlan? supplied = null)
     {
         var route = await db.Routes.SingleAsync(record => record.Id == routeId);
+        var before = route.LegSeconds is { Length: > 0 } old ? UniversityHours.Problems(old, DwellSeconds, Campus) : [];
         var points = await PlanPointsAsync(db, routeId);
         if (points is null)
         {
@@ -409,15 +410,43 @@ public sealed class RouteMapService(
             route.LegMeters = [.. plan.LegMeters];
             route.TimingSource = plan.Source;
             route.TimingUpdatedAt = DateTimeOffset.UtcNow;
-            foreach (var schedule in await db.Schedules.Where(schedule => schedule.RouteId == routeId).ToListAsync())
+            await RetimeAsync(db, route, Campus, DwellSeconds);
+            var problems = UniversityHours.Problems(route.LegSeconds, DwellSeconds, Campus);
+            if (problems.Count > 0 && before.Count == 0)
             {
-                var arrival = RouteTimetable.Build(schedule.DepartureTime, schedule.Direction, route.LegSeconds, DwellSeconds).Arrival;
-                if (arrival != schedule.DepartureTime) schedule.ExpectedArrivalTime = arrival;
+                await NotificationService.QueueForRoleAsync(db, PortalRoles.Admin, NotificationKinds.Route, "Route cannot keep to university hours",
+                    $"{route.RouteName}: {problems[0]}", $"/admin/routes?route={route.Id}");
             }
         }
 
         await db.SaveChangesAsync();
         if (route.IsActive) await ReassignStudentsAsync(db, routeId);
+    }
+
+    /// <summary>
+    /// Sets every schedule on the route, and its trips that have not started, to the university's hours: morning runs arrive at
+    /// campus at the fixed time and evening runs leave at it. Riders hear about trips whose times moved.
+    /// </summary>
+    public static async Task RetimeAsync(ApplicationDbContext db, TransportRoute route, CampusOptions campus, int dwellSeconds)
+    {
+        if (route.LegSeconds is not { Length: > 0 } legs) return;
+        var moved = false;
+        foreach (var schedule in await db.Schedules.Where(schedule => schedule.RouteId == route.Id).ToListAsync())
+        {
+            var times = UniversityHours.Times(schedule.Direction, legs, dwellSeconds, campus);
+            if (schedule.DepartureTime == times.Departure && schedule.ExpectedArrivalTime == times.Arrival) continue;
+            schedule.DepartureTime = times.Departure;
+            schedule.ExpectedArrivalTime = times.Arrival;
+            moved |= await db.Trips.Where(trip => trip.ScheduleId == schedule.Id && trip.Status == TripStatus.Scheduled)
+                .ExecuteUpdateAsync(update => update.SetProperty(trip => trip.StartTime, times.Departure)
+                    .SetProperty(trip => trip.EndTime, times.Arrival)) > 0;
+        }
+
+        if (moved)
+        {
+            await NotificationService.QueueForRouteStudentsAsync(db, route.Id, NotificationKinds.Route, "Times changed on your route",
+                $"{route.RouteName} has new pickup and drop-off times. Check your stop's times.", "/student/route");
+        }
     }
 
     /// <summary>
@@ -483,18 +512,21 @@ public sealed class RouteMapService(
                     schedule.ExpectedArrivalTime, []);
             }
 
-            var times = RouteTimetable.Build(schedule.DepartureTime, schedule.Direction, legs, DwellSeconds);
-            return new RouteSchedule(schedule.Id, schedule.Direction, schedule.OperatingDays, schedule.DepartureTime, times.Arrival, times.Stops);
+            var times = UniversityHours.Times(schedule.Direction, legs, DwellSeconds, Campus);
+            return new RouteSchedule(schedule.Id, schedule.Direction, schedule.OperatingDays, times.Departure, times.Arrival, times.Stops);
         }).ToList();
-        var morning = timetables.FirstOrDefault(schedule => schedule.Direction == TripDirection.ToCampus && schedule.StopTimes.Count > 0);
+        // Stop times follow the university's hours whether or not a schedule has been added yet.
+        var morning = legs is null ? null : UniversityHours.Times(TripDirection.ToCampus, legs, DwellSeconds, Campus);
+        var evening = legs is null ? null : UniversityHours.Times(TripDirection.FromCampus, legs, DwellSeconds, Campus);
         var mapStops = stops.Select((stop, index) => new MapStop(stop.Id, index + 1, stop.StopName, stop.LocationDescription,
-            stop.Latitude, stop.Longitude, morning?.StopTimes[index])).ToList();
+            stop.Latitude, stop.Longitude, morning?.Stops[index]) { EveningTime = evening?.Stops[index] }).ToList();
         var canEdit = viewer == MapViewer.Office;
         return new(route.Id, route.RouteName, route.IsActive, Campus.Name, new(Campus.Latitude, Campus.Longitude), mapStops,
             legs is null ? null : route.PathJson, legs, legs is null ? null : route.LegMeters, legs is null ? null : route.TimingSource,
             route.TimingUpdatedAt, timetables, canEdit, DwellSeconds)
         {
-            Approval = route.Approval, ReviewNote = route.ReviewNote, Viewer = viewer,
+            Approval = route.Approval, ReviewNote = route.ReviewNote, Viewer = viewer, Morning = morning, Evening = evening,
+            HoursProblems = legs is null ? [] : UniversityHours.Problems(legs, DwellSeconds, Campus),
             DriverId = driver?.Id, DriverName = driver?.FullName, StartArea = route.StartPoint, Description = route.Description
         };
     }
@@ -562,6 +594,9 @@ public sealed record MapPoint(double Latitude, double Longitude);
 public sealed record MapStop(int Id, int Position, string Name, string? Location, double? Latitude, double? Longitude, TimeOnly? Time)
 {
     public bool IsPlaced => Latitude is not null && Longitude is not null;
+
+    /// <summary>The evening drop-off time; <see cref="Time"/> is the morning pickup.</summary>
+    public TimeOnly? EveningTime { get; init; }
 }
 
 /// <summary>An active schedule; StopTimes follow route order and are empty until every stop is on the map.</summary>
@@ -575,6 +610,13 @@ public sealed record RouteMapData(int RouteId, string Name, bool IsActive, strin
     public ApprovalStatus Approval { get; init; } = ApprovalStatus.Approved;
     public string? ReviewNote { get; init; }
     public MapViewer Viewer { get; init; } = MapViewer.Rider;
+
+    /// <summary>The morning and evening runs at the university's hours, once every stop is on the map.</summary>
+    public StopTimes? Morning { get; init; }
+    public StopTimes? Evening { get; init; }
+
+    /// <summary>Why the route cannot keep to the university's hours, if it cannot.</summary>
+    public IReadOnlyList<string> HoursProblems { get; init; } = [];
     public int? DriverId { get; init; }
     public string? DriverName { get; init; }
     public string? StartArea { get; init; }

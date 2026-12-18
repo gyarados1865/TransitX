@@ -114,7 +114,7 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
     }
 
     [DatabaseFact]
-    public async Task TheOfficeReviewsSchedulesAndTripsWithoutCreatingThem()
+    public async Task TheOfficeAddsSchedulesAndAssignsTrips()
     {
         await using var admin = await SignedInAdmin.CreateAsync(application);
         await using var scope = application.Services.CreateAsyncScope();
@@ -132,12 +132,13 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
         try
         {
             var schedules = await admin.Client.GetStringAsync("/admin/schedules");
-            Assert.Contains("Schedule requests", schedules);
+            Assert.Contains("All schedules", schedules);
+            Assert.Contains("Add a schedule", schedules);
+            Assert.Contains("arriving 9:00 AM", schedules);
             Assert.Contains(route.RouteName, schedules);
             Assert.Contains("Waiting for approval", schedules);
+            Assert.Contains("7:10 AM", schedules);
             Assert.Contains(">Approve</button>", schedules);
-            Assert.DoesNotContain("Add schedule", schedules);
-            Assert.DoesNotContain("Save schedule", schedules);
             Assert.Matches("data-review-count=\"schedules\"[^>]*>[1-9]", schedules);
 
             using var summary = System.Text.Json.JsonDocument.Parse(await admin.Client.GetStringAsync("/account/notifications/summary"));
@@ -153,9 +154,8 @@ public sealed class AdminPortalTests(WebApplicationFactory<Program> application)
             Assert.DoesNotContain(">Delete<", buses);
 
             var trips = await admin.Client.GetStringAsync("/admin/trips");
-            Assert.Contains("Trip requests and history", trips);
-            Assert.DoesNotContain("Create trip", trips);
-            Assert.DoesNotContain("Save trip", trips);
+            Assert.Contains("All trips", trips);
+            Assert.Contains("Assign trips", trips);
         }
         finally
         {

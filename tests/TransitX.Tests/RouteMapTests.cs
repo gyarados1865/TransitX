@@ -176,14 +176,20 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
             Assert.Equal("estimate", map.TimingSource);
             Assert.Equal(["G-9 Markaz", "G-10 Markaz", "F-10 Markaz"], map.Stops.Select(stop => stop.Name));
             Assert.Equal(3, map.LegSeconds!.Count);
+            // Planning sets the stored 7:00 schedule to the university's hours: the morning run reaches campus at 9:00 AM, worked
+            // back from the travel times, and the evening run leaves at 4:00 PM. Each stop has both times.
             var morning = Assert.Single(map.Schedules, schedule => schedule.Direction == TripDirection.ToCampus);
-            Assert.Equal(new TimeOnly(7, 0), morning.StopTimes[0]);
-            var expected = RouteTimetable.Build(new(7, 0), TripDirection.ToCampus, map.LegSeconds, 60).Arrival;
-            Assert.Equal(expected, morning.Arrival);
-            Assert.Equal(expected, await db.Schedules.Where(schedule => schedule.RouteId == route.Id && schedule.Direction == TripDirection.ToCampus)
-                .Select(schedule => schedule.ExpectedArrivalTime).SingleAsync());
+            var start = new TimeOnly(9, 0).AddMinutes(-UniversityHours.RunMinutes(map.LegSeconds, 60));
+            Assert.Equal((start, new TimeOnly(9, 0)), (morning.StopTimes[0], morning.Arrival));
+            var stored = await db.Schedules.AsNoTracking().SingleAsync(schedule => schedule.RouteId == route.Id && schedule.Direction == TripDirection.ToCampus);
+            Assert.Equal((start, new TimeOnly(9, 0)), (stored.DepartureTime, stored.ExpectedArrivalTime));
             var evening = Assert.Single(map.Schedules, schedule => schedule.Direction == TripDirection.FromCampus);
+            Assert.Equal(new TimeOnly(16, 0), evening.Departure);
             Assert.True(evening.StopTimes[2] < evening.StopTimes[0], "Return runs reach the last stop first.");
+            Assert.Equal(morning.StopTimes, map.Stops.Select(stop => stop.Time!.Value));
+            Assert.Equal(evening.StopTimes, map.Stops.Select(stop => stop.EveningTime!.Value));
+            Assert.Equal((new TimeOnly(9, 0), new TimeOnly(16, 0)), (map.Morning!.Arrival, map.Evening!.Departure));
+            Assert.Empty(map.HoursProblems);
 
             Assert.Empty(await planner.MoveStopAsync(route.Id, map.Stops[2].Id, earlier: true));
             Assert.Equal(["G-9 Markaz", "F-10 Markaz", "G-10 Markaz"], (await planner.GetAsync(route.Id))!.Stops.Select(stop => stop.Name));

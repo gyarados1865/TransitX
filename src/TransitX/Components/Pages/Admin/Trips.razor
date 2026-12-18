@@ -4,24 +4,80 @@
 @inherits ManagementPage
 @using TransitX.Models
 @using TransitX.Services
+@using TransitX.ViewModels
 @inject TripManagement TripService
 
 <PageTitle>Trips | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Trips" Description="Drivers request trips from their approved schedules. Approve, disapprove or delete each request, and follow trips as they run." />
+    <PageHeader Title="Trips" Description="Assign each route's morning and evening runs to its driver and bus, and follow trips as they run." />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
+    @if (Options is { } options)
+    {
+        <section class="portal-panel editor-panel" aria-labelledby="trip-assign-heading">
+            <h2 id="trip-assign-heading">Assign trips</h2>
+            @if (options.Routes.Count == 0)
+            {
+                <p class="text-secondary mb-0">Put a route in service on the <a href="/admin/routes">Routes</a> page, then add its schedules, to assign trips.</p>
+            }
+            else
+            {
+                <p class="panel-intro">Pick a route and its runs, and a date or a range of up to @TripManagement.MaxDaysPerRequest days. A trip is added on each day the route's schedules run, with its driver and bus.</p>
+                <EditForm Model="Assignment" OnValidSubmit="AssignAsync" class="portal-form" @key="Assignment">
+                    <DataAnnotationsValidator /><ValidationSummary />
+                    <fieldset disabled="@Busy">
+                        <div class="editor-grid">
+                            <div><label for="trip-route">Route</label>
+                                <InputSelect id="trip-route" class="form-select" @bind-Value="Assignment.RouteId">
+                                    <option value="0">Choose a route</option>
+                                    @foreach (var route in options.Routes)
+                                    {
+                                        <option value="@route.Id">@route.Name (@(route.Driver ?? "no driver"), @(route.Bus ?? "no bus"))</option>
+                                    }
+                                </InputSelect></div>
+                            <div><label for="trip-runs">Runs</label>
+                                <InputSelect id="trip-runs" class="form-select" @bind-Value="Assignment.Runs">
+                                    <option value="@TripRuns.Both">Morning and evening</option>
+                                    <option value="@TripRuns.Morning">Morning only</option>
+                                    <option value="@TripRuns.Evening">Evening only</option>
+                                </InputSelect></div>
+                            <div><label for="trip-from">First date</label>
+                                <InputDate id="trip-from" min="@options.Today.ToString("yyyy-MM-dd")" @bind-Value="Assignment.From" /></div>
+                            <div><label for="trip-to">Last date (optional)</label>
+                                <InputDate id="trip-to" min="@options.Today.ToString("yyyy-MM-dd")" @bind-Value="Assignment.To" /></div>
+                        </div>
+                        @if (options.Routes.FirstOrDefault(route => route.Id == Assignment.RouteId) is { } chosen)
+                        {
+                            <ul class="trip-run-list">
+                                @if (chosen.Schedules.Count == 0)
+                                {
+                                    <li>No schedules yet. <a href="/admin/schedules">Add them on the Schedules page.</a></li>
+                                }
+                                @foreach (var schedule in chosen.Schedules)
+                                {
+                                    <li>@schedule.Label</li>
+                                }
+                            </ul>
+                        }
+                        <div class="editor-actions">
+                            <button class="btn btn-primary" type="submit"><Icon Name="check" Size="18" /> Assign trips</button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            }
+        </section>
+    }
     <section class="portal-panel" aria-labelledby="trip-register">
-        <h2 id="trip-register">Trip requests and history</h2>
+        <h2 id="trip-register">All trips</h2>
         <form class="filter-bar" @onsubmit="() => LoadPageAsync(1)" @onsubmit:preventDefault>
             <div><label for="trip-search">Route, bus or driver</label>
                 <input id="trip-search" type="search" class="form-control" maxlength="120" @bind="Search" /></div>
             <div><label for="trip-approval">Approval</label>
                 <select id="trip-approval" class="form-select" @bind="ApprovalFilter">
                     <option value="">All trips</option>
+                    <option value="@ApprovalStatus.Approved">Assigned</option>
+                    <option value="@ApprovalStatus.Rejected">Cancelled by the office</option>
                     <option value="@ApprovalStatus.Pending">Waiting for approval</option>
-                    <option value="@ApprovalStatus.Approved">Approved</option>
-                    <option value="@ApprovalStatus.Rejected">Not approved</option>
                 </select></div>
             <div><label for="trip-status-filter">Status</label>
                 <select id="trip-status-filter" class="form-select" @bind="StatusFilter">
@@ -50,7 +106,7 @@
                         <a class="btn btn-sm btn-outline-secondary" href="@($"/admin/trips/{trip.Id}/attendance")">Attendance</a>
                     }
                     <ReviewButtons Approval="trip.Approval" Disabled="Busy" ItemName="@($"the {trip.Route} trip on {trip.Date:dd MMM yyyy}")"
-                                   AllowWithdraw="trip.Status == TripStatus.Scheduled"
+                                   AllowWithdraw="trip.Status == TripStatus.Scheduled" WithdrawLabel="Cancel trip"
                                    AllowDelete="trip.Status is TripStatus.Scheduled or TripStatus.Cancelled"
                                    Approved="() => ApproveAsync(trip.Id)" Disapproved="note => DisapproveAsync(trip.Id, note)"
                                    Deleted="() => DeleteAsync(trip.Id)" />
@@ -66,15 +122,35 @@
     private string? Search { get; set; }
     private string? StatusFilter { get; set; }
     private string? ApprovalFilter { get; set; }
+    private TripAssignOptions? Options { get; set; }
+    private TripRequest Assignment { get; set; } = new();
 
-    protected override Task OnInitializedAsync() => LoadPageAsync(1);
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        Options = await TripService.GetAssignOptionsAsync();
+        Assignment = new() { From = Options.Today };
+        await ReadPageAsync(1);
+    });
+
+    private Task AssignAsync() => RunAsync(async () =>
+    {
+        Notice = null;
+        var result = await TripService.AssignAsync(Assignment);
+        Errors = result.Errors;
+        if (Errors.Count > 0) return;
+        var skipped = result.Skipped.Count == 0 ? ""
+            : $" Skipped {string.Join(", ", result.Skipped.Select(day => day.ToString("d MMM")))}, which clash with another trip.";
+        Notice = $"{result.Created} {(result.Created == 1 ? "trip" : "trips")} assigned. The driver and the route's students were told.{skipped}";
+        Assignment = new() { RouteId = Assignment.RouteId, Runs = Assignment.Runs, From = Options!.Today };
+        await ReadPageAsync(1);
+    });
     private Task LoadPageAsync(int page) => RunAsync(() => ReadPageAsync(page));
     private async Task ReadPageAsync(int page) => Page = await TripService.ListForAdminAsync(Search,
         Enum.TryParse<TripStatus>(StatusFilter, out var status) ? status : null,
         Enum.TryParse<ApprovalStatus>(ApprovalFilter, out var approval) ? approval : null, page);
 
     private Task ApproveAsync(int id) => DecideAsync(() => TripService.ApproveAsync(id), "Trip approved. The driver and the route's students were told.");
-    private Task DisapproveAsync(int id, string? note) => DecideAsync(() => TripService.DisapproveAsync(id, note), "Trip disapproved. The driver was told.");
+    private Task DisapproveAsync(int id, string? note) => DecideAsync(() => TripService.DisapproveAsync(id, note), "Trip cancelled. The driver and riders were told.");
     private Task DeleteAsync(int id) => DecideAsync(() => TripService.DeleteAsync(id), "Trip deleted.");
 
     private Task DecideAsync(Func<Task<IReadOnlyList<string>>> decision, string notice) => RunAsync(async () =>

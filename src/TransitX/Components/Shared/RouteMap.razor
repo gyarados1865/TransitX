@@ -103,7 +103,7 @@
             name = stop.Name,
             latitude = stop.Latitude,
             longitude = stop.Longitude,
-            time = stop.Time is TimeOnly time ? $"Morning pickup {time:HH\\:mm}" : null
+            time = stop.Time is TimeOnly time ? $"Morning pickup {TimeText.Of(time)} · Evening drop-off {TimeText.Of(stop.EveningTime)}" : null
         }),
         path = Map.PathJson,
         mode = Mode,

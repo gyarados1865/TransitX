@@ -1537,3 +1537,6 @@ a:hover .brand-mark { transform: rotate(-8deg) scale(1.05); }
 .place-result { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; padding: .55rem .8rem; border: 0; background: transparent; color: inherit; text-align: left; }
 .place-result:hover, .place-result:focus-visible { background: var(--tx-surface-hover); }
 .place-result span { font-size: .82rem; color: var(--tx-muted-ink); }
+.trip-run-list { margin: .75rem 0 0; padding-left: 1.1rem; color: var(--tx-muted-ink); font-size: .9rem; }
+.hours-times { display: block; font-size: .82rem; color: var(--tx-muted-ink); }
+.route-hours-note { margin: 0 0 .75rem; font-size: .88rem; color: var(--tx-muted-ink); }

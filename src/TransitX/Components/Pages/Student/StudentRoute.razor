@@ -33,9 +33,17 @@
             <div class="route-card">
                 <span class="route-card-icon"><Icon Name="clock" /></span>
                 <div>
-                    <small>Next morning pickup</small>
-                    <strong>@(MorningPickup?.ToString("HH:mm") ?? "–")</strong>
-                    <span>@(MorningPickup is null ? "Times appear once your stop is planned" : $"Arrive at {Data.Map.CampusName} by {MorningArrival:HH\\:mm}")</span>
+                    <small>Morning pickup</small>
+                    <strong>@TimeText.Of(MorningPickup)</strong>
+                    <span>@(MorningPickup is null ? "Times appear once your stop is planned" : $"Arrive at {Data.Map.CampusName} by {TimeText.Of(Data.Map.Morning?.Arrival)}")</span>
+                </div>
+            </div>
+            <div class="route-card">
+                <span class="route-card-icon"><Icon Name="clock" /></span>
+                <div>
+                    <small>Evening drop-off</small>
+                    <strong>@TimeText.Of(EveningDropOff)</strong>
+                    <span>@(EveningDropOff is null ? "Times appear once your stop is planned" : $"Leaves {Data.Map.CampusName} at {TimeText.Of(Data.Map.Evening?.Departure)}")</span>
                 </div>
             </div>
             <div class="route-card">
@@ -111,11 +119,8 @@
 
     private int StopIndex => Data?.Stop is { } stop ? Data.Map.Stops.ToList().FindIndex(item => item.Id == stop.Id) : -1;
 
-    private RouteSchedule? FirstMorning => Data?.Map.Schedules.FirstOrDefault(schedule =>
-        schedule.Direction == TripDirection.ToCampus && schedule.StopTimes.Count > 0);
-
-    private TimeOnly? MorningPickup => StopIndex >= 0 && FirstMorning is { } schedule ? schedule.StopTimes[StopIndex] : null;
-    private TimeOnly? MorningArrival => FirstMorning?.Arrival;
+    private TimeOnly? MorningPickup => StopIndex >= 0 ? Data!.Map.Stops[StopIndex].Time : null;
+    private TimeOnly? EveningDropOff => StopIndex >= 0 ? Data!.Map.Stops[StopIndex].EveningTime : null;
 
     private string StopDetail => Data switch
     {

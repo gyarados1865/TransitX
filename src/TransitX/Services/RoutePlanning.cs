@@ -14,6 +14,18 @@ public sealed class CampusOptions
 
     /// <summary>Students can pin a home no farther than this from campus.</summary>
     public double ServiceRadiusKm { get; set; } = 60;
+
+    /// <summary>Every morning run reaches campus at this time.</summary>
+    public TimeOnly MorningArrival { get; set; } = new(9, 0);
+
+    /// <summary>Every evening run leaves campus at this time.</summary>
+    public TimeOnly EveningDeparture { get; set; } = new(16, 0);
+
+    /// <summary>A morning run that would need a pickup before this is too long to keep to the university's hours.</summary>
+    public TimeOnly EarliestPickup { get; set; } = new(6, 0);
+
+    /// <summary>An evening run that would drop someone off after this is too long to keep to the university's hours.</summary>
+    public TimeOnly LatestDropOff { get; set; } = new(19, 0);
 }
 
 public sealed class RoutingOptions

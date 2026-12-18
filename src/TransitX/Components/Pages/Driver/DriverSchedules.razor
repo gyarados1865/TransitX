@@ -4,13 +4,12 @@
 @inherits ManagementPage
 @using TransitX.Models
 @using TransitX.Services
-@using TransitX.ViewModels
 @inject ScheduleManagement ScheduleService
 
 <PageTitle>Schedules | TransitX</PageTitle>
 
 <main>
-    <PageHeader Title="Schedules" Description="Request your regular morning and evening runs. The transport office approves each one before you can add its trips." />
+    <PageHeader Title="Schedules" Description="The morning and evening runs the transport office assigned to your route. Morning runs reach Air University at 9:00 AM; evening runs leave at 4:00 PM." />
     <OperationFeedback Notice="@Notice" Errors="Errors" />
     @if (Data is null && Busy)
     {
@@ -26,146 +25,42 @@
     }
     else if (Data is not null)
     {
-        @if (!Data.CanRequest)
-        {
-            <p class="alert alert-info">
-                @(Data.RouteApproved ? "Your route needs planning again before you add schedules." : "You can request schedules once the transport office approves your route.")
-                <a href="/driver/route">Open My route</a>
-            </p>
-        }
-        else
-        {
-            <section class="portal-panel editor-panel" aria-labelledby="schedule-form-heading">
-                <h2 id="schedule-form-heading">@(Editor.Id == 0 ? "Request a schedule" : "Change the schedule")</h2>
-                <p class="panel-intro">The arrival is worked out from your route. Morning runs leave your home and end at Air University; evening runs leave Air University and end at your home.</p>
-                <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor">
-                    <DataAnnotationsValidator />
-                    <fieldset disabled="@Busy">
-                        <fieldset class="direction-choice">
-                            <legend class="fs-6 fw-semibold">Direction</legend>
-                            <InputRadioGroup @bind-Value="Editor.Direction">
-                                <label class="direction-option"><InputRadio Value="@TripDirection.ToCampus" />
-                                    <span><strong>Morning</strong><small>From your home to Air University</small></span></label>
-                                <label class="direction-option"><InputRadio Value="@TripDirection.FromCampus" />
-                                    <span><strong>Evening</strong><small>From Air University to your home</small></span></label>
-                            </InputRadioGroup>
-                        </fieldset>
-                        <div class="editor-grid">
-                            <div><label for="schedule-departure">@(Editor.Direction == TripDirection.ToCampus ? "Leave home at" : "Leave Air University at")</label>
-                                <InputDate id="schedule-departure" Type="InputDateType.Time" @bind-Value="Editor.Departure" /></div>
-                        </div>
-                        <fieldset class="mt-3">
-                            <legend class="fs-6 fw-semibold">Operating days</legend>
-                            @foreach (var day in Days)
-                            {
-                                <div class="form-check form-check-inline">
-                                    <input type="checkbox" class="form-check-input" id="@($"day-{day}")" checked="@Editor.Days.HasFlag(day)"
-                                           @onchange="eventArgs => ToggleDay(day, eventArgs.Value is true)" />
-                                    <label class="form-check-label" for="@($"day-{day}")">@day</label>
-                                </div>
-                            }
-                        </fieldset>
-                        <div class="editor-actions">
-                            <button class="btn btn-primary" type="submit"><Icon Name="check" Size="18" /> @(Editor.Id == 0 ? "Send for approval" : "Send again for approval")</button>
-                            @if (Editor.Id != 0)
-                            {
-                                <button class="btn btn-outline-secondary" type="button" @onclick="NewRequest">Cancel</button>
-                            }
-                        </div>
-                    </fieldset>
-                </EditForm>
-            </section>
-        }
-
         <section class="portal-panel" aria-labelledby="schedule-list-heading">
-            <h2 id="schedule-list-heading">Schedules on @Data.RouteName</h2>
-            @if (Data.Schedules.Count == 0)
+            <h2 id="schedule-list-heading">@Data.RouteName</h2>
+            @if (!Data.RouteInService)
             {
-                <EmptyState Message="No schedules yet." />
+                <p class="alert alert-info">Your route is not in service yet, so it has no runs.</p>
+            }
+            else if (Data.Schedules.Count == 0)
+            {
+                <EmptyState Message="The transport office has not added any schedules to your route yet." />
             }
             else
             {
                 <div class="table-responsive" role="region" tabindex="0" aria-label="Your schedules">
                     <table class="table portal-table">
-                        <thead><tr><th scope="col">Direction</th><th scope="col">Departure</th><th scope="col">Arrival</th><th scope="col">Days</th>
-                            <th scope="col">Approval</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">Run</th><th scope="col">Leaves</th><th scope="col">Arrives</th><th scope="col">Days</th></tr></thead>
                         <tbody>
                             @foreach (var schedule in Data.Schedules)
                             {
                                 <tr @key="schedule.Id">
-                                    <th scope="row">@(schedule.Direction == TripDirection.ToCampus ? "Morning, home to campus" : "Evening, campus to home")</th>
-                                    <td>@schedule.Departure.ToString("HH:mm")</td>
-                                    <td>@schedule.Arrival.ToString("HH:mm") @(schedule.Arrival < schedule.Departure ? "(next day)" : null)</td>
+                                    <th scope="row">@(schedule.Direction == TripDirection.ToCampus ? "Morning, first stop to Air University" : "Evening, Air University to the last stop")</th>
+                                    <td>@TimeText.Of(schedule.Departure)</td>
+                                    <td>@TimeText.Of(schedule.Arrival)</td>
                                     <td>@RouteTimetable.Days(schedule.Days)</td>
-                                    <td><RecordStatus Status="schedule.Approval" />
-                                        @if (schedule.ReviewNote is not null)
-                                        {
-                                            <span class="review-note">@schedule.ReviewNote</span>
-                                        }
-                                    </td>
-                                    <td class="table-actions">
-                                        @if (schedule.Approval != ApprovalStatus.Approved)
-                                        {
-                                            @if (Data.CanRequest)
-                                            {
-                                                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => Edit(schedule)" disabled="@Busy">Change</button>
-                                            }
-                                            <ConfirmButton Label="Withdraw" Prompt="Withdraw this schedule request?" Disabled="Busy" Confirmed="() => WithdrawAsync(schedule.Id)" />
-                                        }
-                                        else
-                                        {
-                                            <a class="btn btn-sm btn-outline-secondary" href="/driver/trips">Request trips</a>
-                                        }
-                                    </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
+                <p class="panel-intro mt-3 mb-0">The time at each stop is on <a href="/driver/route">My route</a>. Your trips are on the <a href="/driver/trips">Trips</a> page.</p>
             }
         </section>
     }
 </main>
 
 @code {
-    private static readonly OperatingDays[] Days = Enum.GetValues<OperatingDays>().Where(day => day != OperatingDays.None).ToArray();
-    private const OperatingDays Weekdays = OperatingDays.Monday | OperatingDays.Tuesday | OperatingDays.Wednesday | OperatingDays.Thursday | OperatingDays.Friday;
-
     private DriverScheduleList? Data { get; set; }
-    private ScheduleInput Editor { get; set; } = NewInput();
 
-    protected override Task OnInitializedAsync() => RunAsync(LoadAsync);
-    private async Task LoadAsync() => Data = await ScheduleService.ListMineAsync();
-    private static ScheduleInput NewInput() => new() { Departure = new(7, 0), Days = Weekdays };
-    private void ToggleDay(OperatingDays day, bool selected) => Editor.Days = selected ? Editor.Days | day : Editor.Days & ~day;
-
-    private void NewRequest() => Editor = NewInput();
-
-    private void Edit(ScheduleRow schedule)
-    {
-        Notice = null;
-        Errors = [];
-        Editor = new() { Id = schedule.Id, Direction = schedule.Direction, Departure = schedule.Departure, Days = schedule.Days };
-    }
-
-    private Task SaveAsync() => RunAsync(async () =>
-    {
-        Notice = null;
-        var changing = Editor.Id != 0;
-        Errors = await ScheduleService.RequestAsync(Editor);
-        if (Errors.Count > 0) return;
-        Notice = changing ? "Schedule sent again for approval." : "Schedule sent for approval.";
-        Editor = NewInput();
-        await LoadAsync();
-    });
-
-    private Task WithdrawAsync(int id) => RunAsync(async () =>
-    {
-        Notice = null;
-        Errors = await ScheduleService.WithdrawAsync(id);
-        if (Errors.Count > 0) return;
-        Notice = "Schedule request withdrawn.";
-        if (Editor.Id == id) Editor = NewInput();
-        await LoadAsync();
-    });
+    protected override Task OnInitializedAsync() => RunAsync(async () => Data = await ScheduleService.ListMineAsync());
 }

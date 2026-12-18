@@ -115,6 +115,15 @@
             </details>
         }
 
+        @foreach (var problem in Map.HoursProblems)
+        {
+            <p class="alert alert-warning" role="status"><strong>This route cannot keep to university hours.</strong> @problem</p>
+        }
+        @if (Map is { Morning: { } fixedMorning, Evening: { } fixedEvening })
+        {
+            <p class="route-hours-note">Morning runs reach @Map.CampusName at @TimeText.Of(fixedMorning.Arrival) and evening runs leave at @TimeText.Of(fixedEvening.Departure). Stop times are worked back from road travel times (a bus is taken as 25% slower than a car, with a minute at each stop). Live traffic is not available from the map service.</p>
+        }
+
         <div class="route-summary" aria-live="polite">
             <span><Icon Name="steering" Size="18" /> @(Map.DriverName ?? "No driver yet")</span>
             <span><Icon Name="pin" Size="18" /> <strong>@Map.Stops.Count</strong> @(Map.Stops.Count == 1 ? "stop" : "stops")</span>
@@ -123,6 +132,11 @@
                 <span><Icon Name="route" Size="18" /> <strong>@Map.TotalKilometres.ToString("0.0")</strong> km to @Map.CampusName</span>
                 <span><Icon Name="clock" Size="18" /> <strong>@Map.TotalMinutes</strong> min from the first stop</span>
                 <span class="route-source">@(Map.TimingSource == "road" ? "Road route from OpenStreetMap" : "Estimated from distance")</span>
+                @if (Map.Morning is { } morning && Map.Evening is { } evening)
+                {
+                    <span><Icon Name="calendar" Size="18" /> Morning @TimeText.Of(morning.Departure) to @TimeText.Of(morning.Arrival)</span>
+                    <span><Icon Name="calendar" Size="18" /> Evening @TimeText.Of(evening.Departure) to @TimeText.Of(evening.Arrival)</span>
+                }
             }
             else if (Map.Stops.Count > 0)
             {
@@ -243,7 +257,7 @@
                                         }
                                         else if (stop.Time is TimeOnly time)
                                         {
-                                            <text>Morning pickup @time.ToString("HH:mm")</text>
+                                            <text>Morning pickup @TimeText.Of(time) · Evening drop-off @TimeText.Of(stop.EveningTime)</text>
                                         }
                                         @if (stop.Location is not null)
                                         {

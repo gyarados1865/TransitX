@@ -101,7 +101,7 @@ public sealed class NotificationTests(WebApplicationFactory<Program> application
             Assert.Empty(await admin.ApproveAsync(tripId));
 
             Assert.Equal("Trip approved", (await LatestAsync(driverPrincipal)).Title);
-            Assert.Contains("07:30", (await LatestAsync(driverPrincipal)).Body);
+            Assert.Contains("7:30 AM", (await LatestAsync(driverPrincipal)).Body);
             Assert.Equal("New trip on your route", (await LatestAsync(riderPrincipal)).Title);
             Assert.Contains($"Notice route {token}", (await LatestAsync(riderPrincipal)).Body);
             Assert.Equal(0, (await notifications.GetSummaryAsync(quietPrincipal)).Unread);

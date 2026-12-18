@@ -226,3 +226,11 @@
 - `RouteStopEditor` gains the search form and result list, moves the map to the chosen place, and pre-fills new stops from search results or from the clicked point's address. The Routes page opens the editor from `?route=`.
 - New tests cover parsing, the service-area filter, duplicate results, caching, failure, the off switch, query checks and admin-only access, plus the editor link rendering the search. A one-off run against the live Nominatim found F-10 Markaz with its address and named a clicked point on Jinnah Avenue. That check is not kept as a test, because tests never call outside services.
 
+## Fixed university hours, assigned by the office
+
+- `UniversityHours` times a run from the route's cached legs. The morning start is `MorningArrival` minus the rounded run minutes, and the evening start is `EveningDeparture`. `Problem` refuses a run outside `EarliestPickup` and `LatestDropOff`. `CampusOptions` holds the four times (9:00 AM, 4:00 PM, 6:00 AM and 7:00 PM by default).
+- `ScheduleManagement.AddAsync` lets the office add schedules. They are approved at once, with one run per direction per day. `ApproveAsync` and `DisapproveAsync` put a schedule back in service or take it out. The driver request and withdraw methods are gone. `TripManagement.AssignAsync` assigns morning, evening or both runs to the route's driver and bus. `GetAssignOptionsAsync` feeds the admin form. The driver request, options and withdraw methods are gone.
+- `RouteMapService.RetimeAsync` runs whenever a route is replanned. It moves schedules and not-yet-started trips to the hours and tells riders. `RefreshAsync` notifies the office when a route first stops fitting the hours. `RouteMapData` exposes the morning and evening runs and the hours problems, and `MapStop.EveningTime` holds each drop-off.
+- OSRM has no live traffic, so times use its road durations multiplied by `BusTimeFactor`. The editor says so.
+- `TripTests` now covers the office flow: the times, refusals, out-of-service and back, assigning both runs with clashes skipped, retiming, the too-long route and the race. The route map, notification and admin page tests follow the new times and pages, and all 125 tests passed. A one-off run retimed Main Campus Shuttle to 8:40 to 9:00 AM and 4:00 to 4:20 PM. In the browser, Ahmed's Schedules, My route and Trips pages showed those times read-only.
+
