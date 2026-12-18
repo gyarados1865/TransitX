@@ -6,6 +6,16 @@ The post-delivery interface update covers separate portal entry points, role-spe
 
 The signup update adds separate Student and Driver forms, an administrator review queue, and transactional activation and route assignment.
 
+Later post-delivery updates, each built, tested against Supabase, checked in the browser and pushed as its own commit:
+
+| Update | Work | Verification |
+| --- | --- | --- |
+| Rename and redesign | Rename the product to TransitX. Add the logo, light and dark themes, profile pictures, photographs, scroll motion, the account menu, sign-out confirmation and show-password buttons. | Theme, password-toggle and landing-page tests. Layout checks at 1280 and 375 pixels. |
+| Notifications | Store per-user notifications for signups, approvals, trips, attendance, routes and password changes, with mute preferences. Add the bell, inbox and unread polling. | Ownership, mute, link-safety and relative-time tests. Browser check of the bell and inbox. |
+| Route maps | Place stops on a Leaflet map. Plan road routes to Air University with OSRM, with a checked browser fallback and a distance estimate. Calculate stop times both ways. Assign each student's nearest stop from a private home pin. | Timetable, routing, plausibility and authorization tests. Browser checks of the editor and home pin. |
+| Portal tabs | Add tabs for students and drivers, a student Trips page and a driver Riders page. | Service and rendering tests. Phone-width check. |
+| Announcements and export | Let administrators publish announcements by audience. Add CSV attendance export for administrators and students. | Audience, notification, CSV-safety and HTTP download tests. |
+
 | Milestone | Work | Verification |
 | --- | --- | --- |
 | 1. Initialize | Establish the Visual Studio solution, Interactive Server app, repository and documentation. | Clean build, local HTTP smoke test and verified private GitHub push. |

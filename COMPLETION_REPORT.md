@@ -1,6 +1,6 @@
 # TransitX completion report
 
-TransitX delivers the university transport workflows in the semester scope. Administrators manage routes, stops, schedules, fleet and user accounts. Drivers manage their own trip assignments and mark attendance. Students view their transport information and their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
+TransitX delivers the university transport workflows in the semester scope for Air University, Islamabad. Administrators manage routes, stops, schedules, fleet, user accounts and announcements. Drivers plan their route's stops on a map, manage their trip assignments, see their riders and mark attendance. Students pin their home to get the nearest stop, see pickup times, upcoming trips and announcements, and review their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
 
 ## Delivery and verification
 
@@ -35,6 +35,17 @@ The delivery commit is published on [the private TransitX repository](https://gi
 | Update | Verification | Commit |
 | --- | --- | --- |
 | Portal redesign | Release build, 30 tests, and Edge checks of navigation, sign-in and viewport fit at 1280 and 390 pixels. | `dcbc101` |
-| Student and Driver signup with administrator approval | Release build with zero warnings and errors, all 34 tests against Supabase, the EF model check, and browser checks of both signup forms at 1280 and 375 pixels. | Signup approval commit on `main` |
+| Student and Driver signup with administrator approval | Release build with zero warnings and errors, all 34 tests against Supabase, the EF model check, and browser checks of both signup forms at 1280 and 375 pixels. | `0c83944` |
+| Removed direct account creation and duplicate links | Release build and full test suite. | `c04ecca` |
+| Logo and light and dark themes | Release build and full test suite. | `daf2016` |
+| Profile settings and profile pictures | Release build and full test suite. | `cea0e65` |
+| Renamed TrackSure AU to TransitX | Release build and full test suite. | `b3c6b19` |
+| Photo-led redesign with motion, account menu, sign-out confirmation and show-password buttons | Release build and 59 tests, with layout checks at 375 pixels. | `01475af` |
+| Notifications with a bell, inbox and preferences | Release build, 67 tests, the EF model check, and browser checks of the bell, inbox and settings. | `c23a6b7` |
+| Route maps with calculated stop times and nearest-stop assignment | Release build, 81 tests, the EF model check, and browser checks of the driver editor, the student home pin and the dashboard map at 1280 and 375 pixels in both themes. | `711dc9a` |
+| Portal tabs, student trips and driver riders | Release build, 85 tests, and browser checks of the tabs, trips and riders pages at 1280 and 375 pixels. | `752bd4c` |
+| Announcements and attendance CSV export | Release build, 101 tests, the EF model check, an HTTP test of the administrator pages and CSV download, and browser checks of the student and driver views. | `c303dde` |
+
+Route timing comes from OpenStreetMap road data through OSRM, with a distance estimate as a fallback. The public OSRM servers accept only TLS 1.3, which Windows 10 cannot negotiate, so on Windows 10 the editor's browser fetches the route and the server checks it before saving. Home pins are visible only to their student. [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Signup leaves the account inactive and without a role until an administrator approves it. Approval creates the matching profile in the same transaction. Student approval requires an active route. The scope's rule that administrators control account creation and role assignment still holds.
