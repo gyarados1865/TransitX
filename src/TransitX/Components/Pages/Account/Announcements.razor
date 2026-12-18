@@ -30,7 +30,7 @@
                 <li class="announcement-card" data-reveal>
                     <div class="announcement-meta">
                         <span class="record-status status-info">@item.AudienceLabel</span>
-                        <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("dddd dd MMMM, HH:mm")</time>
+                        <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("dddd dd MMMM, h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</time>
                     </div>
                     <h2>@item.Title</h2>
                     <p>@item.Body</p>

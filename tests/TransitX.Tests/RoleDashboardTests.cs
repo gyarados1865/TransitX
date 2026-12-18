@@ -103,7 +103,7 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             var export = new AttendanceExport(session.Access, session.Contexts);
             var register = await export.ForAdminAsync(session.Principal, trip.TripDate, trip.TripDate);
             Assert.StartsWith("Date,Departure,Route,Bus,Driver,Student,Registration number", register);
-            Assert.Contains($"{trip.TripDate:yyyy-MM-dd},08:00,Dashboard route {token},{token},Dashboard test driver,Dashboard test student,{token.ToUpperInvariant()},Computing,Present", register);
+            Assert.Contains($"{trip.TripDate:yyyy-MM-dd},8:00 AM,Dashboard route {token},{token},Dashboard test driver,Dashboard test student,{token.ToUpperInvariant()},Computing,Present", register);
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => export.ForAdminAsync(session.Principal, trip.TripDate, trip.TripDate.AddDays(400)));
             var studentPrincipal = await session.PrincipalForAsync(student.User);
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => export.ForAdminAsync(studentPrincipal, trip.TripDate, trip.TripDate));

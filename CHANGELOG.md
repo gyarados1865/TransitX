@@ -1,5 +1,9 @@
 # Changelog
 
+## 12-hour times
+
+- Every time in the portals, notifications and the attendance CSV is shown on the 12-hour clock with AM or PM, such as 8:40 AM and 4:00 PM. This includes timetables, trip tables, dashboards, announcements and stop pickups and drop-offs.
+
 ## Fixed university hours, assigned by the office
 
 - Every morning run reaches Air University at 9:00 AM. Its start and each pickup are worked back from the road travel time between stops (a bus is taken as 25% slower than a car, with a minute at each stop). Every evening run leaves at 4:00 PM, and each drop-off is worked forward. The two directions are calculated separately. Nothing is typed in, and the hours can be changed under `Campus` in the settings.

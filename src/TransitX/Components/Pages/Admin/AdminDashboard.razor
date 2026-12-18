@@ -86,7 +86,7 @@
                             {
                                 <tr>
                                     <td>@trip.Route</td><td>@trip.Bus</td><td>@trip.Driver</td>
-                                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy") at @trip.Time.ToString("HH:mm")</td>
+                                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy") at @TimeText.Of(trip.Time)</td>
                                     <td><RecordStatus Status="trip.Status" /></td>
                                 </tr>
                             }

@@ -55,23 +55,23 @@ Enter your name, email, and a password with at least 12 characters, including up
 
 The landing page links to separate sign-ins for [Students](https://localhost:7018/login/student), [Drivers](https://localhost:7018/login/driver), and [Administrators](https://localhost:7018/login/admin). A successful role-specific sign-in opens that role's dashboard directly. New users can choose [Student signup](https://localhost:7018/signup/student) or [Driver signup](https://localhost:7018/signup/driver) and choose their own password.
 
-Students pin their home on a map when they apply. An administrator opens **Signup requests**, verifies the applicant’s email and registration or license number, and approves or declines the request. Approval activates the account and creates its portal profile. An approved student is put on the route of the stop nearest their home, among the routes in service, and an approved driver is given a free bus. Declining removes the pending account so the applicant can apply again.
+Students pin their home on a map when they apply. An administrator opens **Signup requests**, verifies the applicant’s email and registration or license number, and approves or declines the request. Approval activates the account and creates its portal profile. An approved student is put on the route of the stop nearest their home, among the routes in service, and an approved driver is given a free bus automatically. If none is free, the administrator is notified and the driver gets the next bus that becomes free. Declining removes the pending account so the applicant can apply again.
 
-Drivers plan routes, schedules and trips, and the transport office reviews them. Each request waits for approval, and the admin menu shows how many are waiting.
+The transport office plans everything. It creates each route, assigns its driver and places the stops on a map, by clicking the map or searching for a place. Then it adds the morning and evening schedules and assigns trips. Every morning run reaches Air University at 9:00 AM and every evening run leaves at 4:00 PM. The start and each stop's time are worked out from the road travel time between stops. Drivers and students see these times, all shown as AM/PM.
 
 | Role | Workflows |
 | --- | --- |
-| Administrator | Review the live dashboard and the counts of waiting requests, approve or decline signups, approve, disapprove or delete driver routes, schedules and trips, approve again, disapprove or delete students and drivers, register buses and change a driver's bus, view and export attendance as CSV, and publish announcements. |
-| Driver | Set a home and plan a route from it through stops to Air University (or let TransitX find the best stop order), submit it for approval, request morning and evening schedules and the trips that run on them, see riders grouped by stop, start an approved trip, record Present or Absent for each student, complete the trip, and read announcements. |
-| Student | Pin a home at signup to get the nearest stop, move it later under **My route**, view the route map, pickup and drop-off times, upcoming trips with the bus and driver, announcements, notifications, and personal attendance history and rate, with a CSV download. |
+| Administrator | Review the live dashboard and the counts of waiting items, approve or decline signups, create routes and assign their drivers, add, move, reorder and remove stops on the map (with place search and **Find best order**), put routes in or out of service, add morning and evening schedules, assign trips, approve again, disapprove or delete students and drivers, register buses and change a driver's bus, view and export attendance as CSV, and publish announcements. |
+| Driver | View the assigned route with each stop's morning pickup and evening drop-off times, the schedules and the assigned trips, see riders grouped by stop, start a trip, record Present or Absent for each student, complete or cancel the trip, and read announcements. |
+| Student | Pin a home at signup to get the nearest stop, move it later under **My route**, view the route map, the stop's morning pickup and evening drop-off times, upcoming trips with the bus and driver, announcements, notifications, and personal attendance history and rate, with a CSV download. |
 
 1. Sign in as the administrator and register an active bus. Have a driver submit the driver signup form, then approve it under **Signup requests**. The driver is given the free bus.
-2. Sign in as the driver. Under **My route**, create the route, set your home, place the stops on the map, choose **Find best order** if you like, and submit the route. As the administrator, approve it under **Routes**.
-3. As the driver, request a morning and an evening schedule under **Schedules**. As the administrator, approve them under **Schedules**.
-4. As the driver, request trips from an approved schedule under **Trips**. As the administrator, approve them under **Trips**.
+2. As the administrator, choose **New route** under **Routes**, name it and pick the driver. Add stops by clicking the map or using **Find a place**, choose **Find best order** if you like, and choose **Put in service**. The editor shows each stop's morning pickup and evening drop-off.
+3. Under **Schedules**, add the route's morning and evening runs and their days. The times are calculated for you.
+4. Under **Trips**, choose the route, **Morning and evening**, and a date range, then choose **Assign trips**. The driver sees them under **Trips**.
 5. Have students submit the student signup form with their home pinned, and approve them. Each student is put on the route with the stop nearest their home.
 6. As the driver, start an approved trip, open its boarding list, mark every student, save attendance, then complete the trip.
-7. Sign in as a student to see the stop, its pickup time, the dashboard and the recorded result in **My attendance**. As the administrator, view and export the register under **Attendance**.
+7. Sign in as a student to see the stop, its morning pickup and evening drop-off times, the dashboard and the recorded result in **My attendance**. As the administrator, view and export the register under **Attendance**.
 
 ## Maps and routing
 

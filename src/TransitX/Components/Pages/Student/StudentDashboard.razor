@@ -105,8 +105,8 @@
                             <tbody>
                                 @foreach (var schedule in Data.Schedules)
                                 {
-                                    <tr><td>@schedule.Departure.ToString("HH:mm")</td>
-                                        <td>@schedule.Arrival.ToString("HH:mm") @(schedule.Arrival < schedule.Departure ? "(next day)" : null)</td>
+                                    <tr><td>@TimeText.Of(schedule.Departure)</td>
+                                        <td>@TimeText.Of(schedule.Arrival) @(schedule.Arrival < schedule.Departure ? "(next day)" : null)</td>
                                         <td>@schedule.Days</td></tr>
                                 }
                             </tbody>

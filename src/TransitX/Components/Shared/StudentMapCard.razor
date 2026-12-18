@@ -14,7 +14,7 @@
                 }
                 else if (Data.Stop is { } stop)
                 {
-                    <text>Your stop is <strong>@stop.Name</strong>@(Pickup is TimeOnly time ? $", morning pickup at {time:HH\\:mm}" : "").</text>
+                    <text>Your stop is <strong>@stop.Name</strong>@(Pickup is TimeOnly time ? $", morning pickup at {TimeText.Of(time)}" : "").</text>
                 }
                 else if (Data.Home is null)
                 {

@@ -60,7 +60,7 @@
                         <tbody>
                             @foreach (var trip in Assignments)
                             {
-                                <tr><td>@trip.Route</td><td>@trip.Driver</td><td>@trip.Date.ToString("dd MMM yyyy") at @trip.Time.ToString("HH:mm")</td>
+                                <tr><td>@trip.Route</td><td>@trip.Driver</td><td>@trip.Date.ToString("dd MMM yyyy") at @TimeText.Of(trip.Time)</td>
                                     <td><RecordStatus Status="trip.Status" /></td></tr>
                             }
                         </tbody>

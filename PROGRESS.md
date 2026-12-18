@@ -234,3 +234,9 @@
 - OSRM has no live traffic, so times use its road durations multiplied by `BusTimeFactor`. The editor says so.
 - `TripTests` now covers the office flow: the times, refusals, out-of-service and back, assigning both runs with clashes skipped, retiming, the too-long route and the race. The route map, notification and admin page tests follow the new times and pages, and all 125 tests passed. A one-off run retimed Main Campus Shuttle to 8:40 to 9:00 AM and 4:00 to 4:20 PM. In the browser, Ahmed's Schedules, My route and Trips pages showed those times read-only.
 
+## 12-hour times and walkthrough
+
+- `TimeText.Of` formats times as `h:mm tt` in the invariant culture. It replaces every `HH:mm` in components, service messages and the attendance export, and announcement times use `h:mm tt`. `TransitX.Services` is now imported for all components.
+- `UniversityHoursTests` covers the 12-hour format (midnight, noon, afternoon), both run directions, the three-hour limits and configured hours. The dashboard export test expects `8:00 AM`. All 132 tests passed. In the browser, the driver's timetable showed 8:40 AM to 9:00 AM and 4:00 PM to 4:20 PM.
+- The README walkthrough and the completion report describe the office-planned flow, place search and the fixed hours.
+

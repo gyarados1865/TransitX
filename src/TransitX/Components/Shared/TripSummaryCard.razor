@@ -8,8 +8,8 @@
     <dl class="profile-fields">
         <div><dt>Route</dt><dd>@Trip.Route</dd></div>
         <div><dt>Bus</dt><dd>@Trip.Bus</dd></div>
-        <div><dt>Departure</dt><dd>@Trip.Date.ToString("dd MMM yyyy") at @Trip.Start.ToString("HH:mm")</dd></div>
-        <div><dt>Expected arrival</dt><dd>@Trip.End.ToString("HH:mm") @(Trip.End < Trip.Start ? "(next day)" : null)</dd></div>
+        <div><dt>Departure</dt><dd>@Trip.Date.ToString("dd MMM yyyy") at @TimeText.Of(Trip.Start)</dd></div>
+        <div><dt>Expected arrival</dt><dd>@TimeText.Of(Trip.End) @(Trip.End < Trip.Start ? "(next day)" : null)</dd></div>
     </dl>
     @Actions
 </section>

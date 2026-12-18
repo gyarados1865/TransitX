@@ -35,7 +35,7 @@ public sealed class AttendanceExport(PortalAccess access, IDbContextFactory<Appl
             rows.Select(row => new[]
             {
                 Date(row.AttendanceDate), Time(row.StartTime), row.Route, row.Bus, row.Driver, row.Student, row.RegistrationNumber,
-                row.Department, row.Status.ToString(), row.MarkedBy, row.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                row.Department, row.Status.ToString(), row.MarkedBy, row.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd h:mm tt", CultureInfo.InvariantCulture)
             }));
     }
 
@@ -53,7 +53,7 @@ public sealed class AttendanceExport(PortalAccess access, IDbContextFactory<Appl
     }
 
     private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    private static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+    private static string Time(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
 }
 
 /// <summary>RFC 4180 CSV with protection against spreadsheet formula injection.</summary>

@@ -1,6 +1,6 @@
 # TransitX completion report
 
-TransitX delivers the university transport workflows in the semester scope for Air University, Islamabad. Drivers plan their own route from home through their stops to campus, and request schedules and trips, which the transport office approves, disapproves or deletes. Administrators also manage the fleet, user accounts and announcements, and view and export attendance. Drivers see their riders and mark attendance. Students pin their home to get the nearest stop, see pickup times, upcoming trips and announcements, and review their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
+TransitX delivers the university transport workflows in the semester scope for Air University, Islamabad. The transport office plans each route on a map, with place search. It assigns the route's driver, adds the morning and evening schedules, and assigns trips. Runs keep to fixed university hours: they arrive at 9:00 AM and leave at 4:00 PM, with each stop's time calculated from road travel times. Administrators also manage the fleet, user accounts and announcements, and view and export attendance. Drivers see their riders and mark attendance. Students pin their home to get the nearest stop, see its morning pickup and evening drop-off times, upcoming trips and announcements, and review their own attendance history. Students and drivers can apply for an account, and an administrator approves each application before the account is activated.
 
 ## Delivery and verification
 
@@ -55,4 +55,16 @@ Signup leaves the account inactive and without a role until an administrator app
 ## Driver-led planning update
 
 A later requirements update moved planning to drivers. Drivers create their route from home through their stops to Air University, and TransitX can find the shortest stop order and plans the road route. Drivers request morning and evening schedules and the trips that run on them. The transport office approves, disapproves or deletes each request and no longer creates them. Only approved routes, schedules and trips are in service, and the admin menu counts what is waiting. Administrators view and export attendance, and only drivers mark it. Each driver is given a free bus when approved. Students pin their home at signup and are given the nearest stop on approval. The update was delivered in five tested and pushed parts, and the [progress log](PROGRESS.md) records them.
+
+## Office planning and university hours update
+
+A second update moved planning back to the transport office and fixed the timings, in five tested and pushed parts:
+
+- Approving a driver assigns a free bus, and the office is warned when none is free.
+- The office creates routes, assigns drivers, and places stops by clicking the map or by searching OpenStreetMap places. The driver home pin was removed, and drivers only view their route.
+- Morning runs arrive at 9:00 AM and evening runs leave at 4:00 PM. Each stop's time is worked out from road travel times, and a route too long for those hours is flagged. The office adds schedules and assigns morning, evening or both runs as trips.
+- Students see their stop's morning pickup and evening drop-off.
+- Every time is shown as AM/PM.
+
+The map service has no live traffic data. Times use road durations adjusted for a bus, which the editor states.
 

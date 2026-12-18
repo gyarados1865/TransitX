@@ -43,7 +43,7 @@
                             </div>
                             <div class="trip-body">
                                 <div class="trip-times">
-                                    <strong>@trip.Start.ToString("HH:mm") – @trip.End.ToString("HH:mm")</strong>
+                                    <strong>@TimeText.Of(trip.Start) – @TimeText.Of(trip.End)</strong>
                                     <RecordStatus Status="trip.Status" />
                                 </div>
                                 <dl class="trip-meta">
@@ -73,7 +73,7 @@
                             {
                                 <tr>
                                     <td>@result.Trip.Date.ToString("ddd dd MMM")</td>
-                                    <td>@result.Trip.Start.ToString("HH:mm") – @result.Trip.End.ToString("HH:mm")</td>
+                                    <td>@TimeText.Of(result.Trip.Start) – @TimeText.Of(result.Trip.End)</td>
                                     <td>@result.Trip.Bus</td>
                                     <td><RecordStatus Status="result.Trip.Status" /></td>
                                     <td>

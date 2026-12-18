@@ -68,7 +68,7 @@
                         <li @key="item.Id" class="announcement-card">
                             <div class="announcement-meta">
                                 <span class="record-status status-info">@item.AudienceLabel</span>
-                                <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("ddd dd MMM, HH:mm")</time>
+                                <time datetime="@item.CreatedAt.ToString("O")">@Clock.Local(item.CreatedAt).ToString("ddd dd MMM, h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</time>
                             </div>
                             <h3>@item.Title</h3>
                             <p>@item.Body</p>

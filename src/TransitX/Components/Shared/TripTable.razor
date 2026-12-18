@@ -23,8 +23,8 @@
                     {
                         <td>@trip.Driver</td>
                     }
-                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy")</td><td>@trip.Start.ToString("HH:mm")</td>
-                    <td>@trip.End.ToString("HH:mm") @(trip.End < trip.Start ? "(next day)" : null)</td>
+                    <td class="table-date">@trip.Date.ToString("dd MMM yyyy")</td><td>@TimeText.Of(trip.Start)</td>
+                    <td>@TimeText.Of(trip.End) @(trip.End < trip.Start ? "(next day)" : null)</td>
                     <td>
                         @if (trip.Approval == TransitX.Models.ApprovalStatus.Approved)
                         {
