@@ -8,9 +8,9 @@
         <ValidationSummary />
         <fieldset disabled="@Saving">
             <div class="editor-grid">
-                <div><label for="edit-student-name">Full name</label><InputText id="edit-student-name" @bind-Value="Model.FullName" /></div>
+                <div><label for="edit-student-name">Full name</label><InputText id="edit-student-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" @bind-Value="Model.FullName" /></div>
                 <div><label for="edit-student-email">Email</label><InputText id="edit-student-email" type="email" @bind-Value="Model.Email" /></div>
-                <div><label for="edit-student-phone">Phone</label><InputText id="edit-student-phone" type="tel" @bind-Value="Model.Phone" /></div>
+                <div><label for="edit-student-phone">Phone</label><InputText id="edit-student-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" @bind-Value="Model.Phone" /></div>
                 <div><label for="edit-student-registration">Registration number</label><InputText id="edit-student-registration" @bind-Value="Model.RegistrationNumber" /></div>
                 <div><label for="edit-student-department">Department</label><InputText id="edit-student-department" @bind-Value="Model.Department" /></div>
                 <div><label for="edit-student-semester">Semester</label><InputNumber id="edit-student-semester" min="1" @bind-Value="Model.Semester" /></div>

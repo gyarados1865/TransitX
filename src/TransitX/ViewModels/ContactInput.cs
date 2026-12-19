@@ -6,13 +6,13 @@ public abstract class ContactInput
 {
     private string? phone;
 
-    [Required, StringLength(120)]
+    [Required, StringLength(120), AlphabeticName]
     public string FullName { get; set; } = "";
 
     [Required, EmailAddress, StringLength(256)]
     public string Email { get; set; } = "";
 
-    [Phone, StringLength(40)]
+    [ElevenDigitPhone, StringLength(11)]
     public string? Phone
     {
         get => phone;

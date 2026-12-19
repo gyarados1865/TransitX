@@ -139,6 +139,12 @@
 - Added administrator review, student route assignment, and approval or decline of pending applications.
 - Added the `RegistrationRequests` table migration and a per-address limit on signup submissions.
 
+## Account validation hardening
+
+- Added shared validation for alphabetic names (minimum three letters), 11-digit phone numbers and strong passwords.
+- Passwords now require at least 8 characters with uppercase, lowercase, a number and a special character across signup, account creation and password changes.
+- Added matching HTML input hints and focused validation tests.
+
 ## Portal redesign
 
 - Added dedicated Student, Driver and Administrator sign-in pages and account access guidance.

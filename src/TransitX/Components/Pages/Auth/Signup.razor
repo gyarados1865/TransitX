@@ -40,12 +40,15 @@
                     <DataAnnotationsValidator />
                     <ValidationSummary />
                     <label for="signup-name">Full name</label>
-                    <InputText id="signup-name" autocomplete="name" @bind-Value="Input.FullName" />
+                    <InputText id="signup-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name" @bind-Value="Input.FullName" />
+                    <p class="signup-field-help">Letters and spaces only; minimum 3 letters.</p>
                     <div class="signup-fields">
                         <div><label for="signup-email">Email</label>
                             <InputText id="signup-email" type="email" autocomplete="email" @bind-Value="Input.Email" /></div>
                         <div><label for="signup-phone">Phone (optional)</label>
-                            <InputText id="signup-phone" type="tel" autocomplete="tel" @bind-Value="Input.Phone" /></div>
+                            <InputText id="signup-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11"
+                                       pattern="[0-9]{11}" autocomplete="tel" aria-describedby="signup-phone-help" @bind-Value="Input.Phone" />
+                            <p id="signup-phone-help" class="signup-field-help">If provided, enter exactly 11 digits.</p></div>
                     </div>
                     @if (portal.Role == PortalRoles.Student)
                     {
@@ -82,9 +85,10 @@
                         <InputText id="signup-license" required @bind-Value="Input.LicenseNumber" />
                     }
                     <label for="signup-password">Password</label>
-                    <PasswordField Id="signup-password" Name="Input.Password" Autocomplete="new-password" MinLength="12"
+                    <PasswordField Id="signup-password" Name="Input.Password" Autocomplete="new-password" MinLength="8"
+                                   Pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,128}"
                                    DescribedBy="signup-password-rules" />
-                    <p id="signup-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
+                    <p id="signup-password-rules" class="signup-field-help">At least 8 characters, including uppercase, lowercase, a number and a special character.</p>
                     <label for="signup-confirm">Confirm password</label>
                     <PasswordField Id="signup-confirm" Name="Input.ConfirmPassword" Autocomplete="new-password" />
                     <button class="btn btn-primary" type="submit">Submit for approval</button>

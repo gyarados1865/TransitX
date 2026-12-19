@@ -170,13 +170,13 @@ public sealed class ProfileTests(WebApplicationFactory<Program> application) : I
                 new("__RequestVerificationToken", token),
                 new("_handler", "profile-details"),
                 new("Details.FullName", "Renamed Member"),
-                new("Details.Phone", "0300 1234567")
+                new("Details.Phone", "03001234567")
             ]));
             Assert.Equal(HttpStatusCode.Redirect, details.StatusCode);
             Assert.EndsWith("/profile?saved=details", details.Headers.Location!.OriginalString);
             Assert.Contains("Your contact details were saved.", await client.GetStringAsync("/profile?saved=details"));
             await db.Entry(user).ReloadAsync();
-            Assert.Equal(("Renamed Member", "0300 1234567"), (user.FullName, user.PhoneNumber));
+            Assert.Equal(("Renamed Member", "03001234567"), (user.FullName, user.PhoneNumber));
 
             var newPassword = $"Next!{Guid.NewGuid():N}7b";
             var settings = await client.GetStringAsync("/settings");

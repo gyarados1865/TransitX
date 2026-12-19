@@ -21,9 +21,9 @@
                 <ValidationSummary />
                 <fieldset disabled="@Busy">
                     <div class="editor-grid">
-                        <div><label for="driver-name">Full name</label><InputText id="driver-name" @bind-Value="Editor.FullName" /></div>
+                        <div><label for="driver-name">Full name</label><InputText id="driver-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" @bind-Value="Editor.FullName" /></div>
                         <div><label for="driver-email">Email</label><InputText id="driver-email" type="email" @bind-Value="Editor.Email" /></div>
-                        <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" @bind-Value="Editor.Phone" /></div>
+                        <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" @bind-Value="Editor.Phone" /></div>
                         <div><label for="driver-license">License number</label><InputText id="driver-license" @bind-Value="Editor.LicenseNumber" /></div>
                         <div>
                             <label for="driver-bus">Bus</label>

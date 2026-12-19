@@ -6,6 +6,8 @@ The post-delivery interface update covers separate portal entry points, role-spe
 
 The signup update adds separate Student and Driver forms, an administrator review queue, and transactional activation and route assignment.
 
+The account-validation update hardens all account/profile input paths with shared name, phone and password rules, keeping browser hints and server-side validation consistent.
+
 Later post-delivery updates, each built, tested against Supabase, checked in the browser and pushed as its own commit:
 
 | Update | Work | Verification |

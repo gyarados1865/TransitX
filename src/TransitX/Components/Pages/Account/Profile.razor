@@ -81,11 +81,11 @@
                         <div class="editor-grid">
                             <div>
                                 <label for="profile-full-name">Full name</label>
-                                <InputText id="profile-full-name" autocomplete="name" @bind-Value="Details!.FullName" />
+                                <InputText id="profile-full-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name" @bind-Value="Details!.FullName" />
                             </div>
                             <div>
                                 <label for="profile-phone">Phone (optional)</label>
-                                <InputText id="profile-phone" type="tel" autocomplete="tel" @bind-Value="Details!.Phone" />
+                                <InputText id="profile-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" autocomplete="tel" @bind-Value="Details!.Phone" />
                             </div>
                         </div>
                         <button class="btn btn-primary" type="submit">Save details</button>

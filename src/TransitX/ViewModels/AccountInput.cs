@@ -5,7 +5,7 @@ namespace TransitX.ViewModels;
 
 public sealed class AccountInput : ContactInput, IValidatableObject
 {
-    [Required, StringLength(128, MinimumLength = 12)]
+    [Required, StrongPassword]
     public string Password { get; set; } = "";
 
     public string Role { get; set; } = PortalRoles.Student;

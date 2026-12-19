@@ -79,7 +79,8 @@
                 <div class="editor-grid">
                     <div>
                         <label for="settings-new-password">New password</label>
-                        <PasswordField Id="settings-new-password" Name="PasswordForm.New" Autocomplete="new-password" MinLength="12"
+                        <PasswordField Id="settings-new-password" Name="PasswordForm.New" Autocomplete="new-password" MinLength="8"
+                                       Pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,128}"
                                        DescribedBy="settings-password-rules" />
                     </div>
                     <div>
@@ -87,7 +88,7 @@
                         <PasswordField Id="settings-confirm-password" Name="PasswordForm.Confirm" Autocomplete="new-password" />
                     </div>
                 </div>
-                <p id="settings-password-rules" class="signup-field-help">At least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
+                <p id="settings-password-rules" class="signup-field-help">At least 8 characters, including uppercase, lowercase, a number and a special character.</p>
                 <button class="btn btn-primary" type="submit">Change password</button>
             </EditForm>
         </section>

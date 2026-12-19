@@ -5,7 +5,7 @@ namespace TransitX.ViewModels;
 
 public sealed class RegistrationInput : ContactInput
 {
-    [Required, StringLength(128, MinimumLength = 12)]
+    [Required, StrongPassword]
     public string Password { get; set; } = "";
 
     [Required, StringLength(128), Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]

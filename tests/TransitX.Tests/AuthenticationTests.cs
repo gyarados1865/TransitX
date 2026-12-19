@@ -291,7 +291,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
                 Email = studentEmail,
                 Password = password,
                 RegistrationNumber = fixture,
-                Phone = "+923001234567",
+                Phone = "03001234567",
                 Department = "Computer Science",
                 Semester = 4,
                 RouteId = firstRoute.Id

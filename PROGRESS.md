@@ -240,3 +240,12 @@
 - `UniversityHoursTests` covers the 12-hour format (midnight, noon, afternoon), both run directions, the three-hour limits and configured hours. The dashboard export test expects `8:00 AM`. All 132 tests passed. In the browser, the driver's timetable showed 8:40 AM to 9:00 AM and 4:00 PM to 4:20 PM.
 - The README walkthrough and the completion report describe the office-planned flow, place search and the fixed hours.
 
+## Account input validation hardening
+
+- Added shared server-side validation attributes for names, phone numbers and passwords.
+- Names now require at least three alphabetic characters and may contain spaces only; digits, dashes and punctuation are rejected.
+- Optional phone values must be exactly 11 ASCII digits when supplied. The signup, profile and administrator forms now expose numeric length and pattern hints.
+- New and changed passwords now require at least 8 characters, uppercase, lowercase, a number and a special character. ASP.NET Core Identity and the view models enforce the same policy.
+- Updated administrator setup, public signup, profile editing and account-management validation paths, plus focused validation tests.
+- Release build passed with zero warnings/errors; focused validation tests passed (17), and the full suite passed with 127 passed and 22 environment-dependent database tests skipped.
+

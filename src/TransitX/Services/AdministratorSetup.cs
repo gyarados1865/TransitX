@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TransitX.Authorization;
 using TransitX.Data;
 using TransitX.Models;
+using TransitX.ViewModels;
 
 namespace TransitX.Services;
 
@@ -22,9 +23,10 @@ public static class AdministratorSetup
         var fullName = Console.ReadLine()?.Trim() ?? "";
         Console.Write("Administrator email: ");
         var email = Console.ReadLine()?.Trim() ?? "";
-        if (fullName.Length is 0 or > 120 || email.Length is 0 or > 256 || !new EmailAddressAttribute().IsValid(email))
+        var nameErrors = InputValidation.GetErrors(new ProfileInput { FullName = fullName });
+        if (nameErrors.Count > 0 || email.Length is 0 or > 256 || !new EmailAddressAttribute().IsValid(email))
         {
-            Console.Error.WriteLine("Enter a name of up to 120 characters and a valid email address.");
+            Console.Error.WriteLine("Enter a name with at least 3 letters (letters and spaces only) and a valid email address.");
             return 1;
         }
 
