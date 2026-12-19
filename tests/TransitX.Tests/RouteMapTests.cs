@@ -127,7 +127,8 @@ public sealed class RouteMapTests(WebApplicationFactory<Program> application) : 
                 Assert.Empty(await provision.CreateAsync(new AccountInput
                 {
                     Role = isDriver ? PortalRoles.Driver : PortalRoles.Student, FullName = "Map test user", Email = email,
-                    Password = $"Test!{Guid.NewGuid():N}9a", LicenseNumber = $"M{index}-{token}", RegistrationNumber = $"M{index}-{token}",
+                    Password = $"Test!{Guid.NewGuid():N}9a", LicenseNumber = $"M{index}-{token}",
+                    RegistrationNumber = isDriver ? null : TestData.Registration(token, index),
                     RouteId = otherRoute.Id, Department = "Computing", Semester = 4
                 }));
             }

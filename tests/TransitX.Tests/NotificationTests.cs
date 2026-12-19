@@ -59,17 +59,18 @@ public sealed class NotificationTests(WebApplicationFactory<Program> application
 
         try
         {
-            foreach (var (email, role, number) in new[]
+            foreach (var (email, role, number, index) in new[]
             {
-                (driverEmail, PortalRoles.Driver, $"ND-{token}"),
-                (riderEmail, PortalRoles.Student, $"NR-{token}"),
-                (quietEmail, PortalRoles.Student, $"NQ-{token}")
+                (driverEmail, PortalRoles.Driver, $"ND-{token}", 0),
+                (riderEmail, PortalRoles.Student, $"NR-{token}", 1),
+                (quietEmail, PortalRoles.Student, $"NQ-{token}", 2)
             })
             {
                 Assert.Empty(await provision.CreateAsync(new AccountInput
                 {
                     Role = role, FullName = "Notice test user", Email = email, Password = $"Test!{Guid.NewGuid():N}9a",
-                    LicenseNumber = number, RegistrationNumber = number, RouteId = route.Id, Department = "Computing", Semester = 2
+                    LicenseNumber = number, RegistrationNumber = role == PortalRoles.Student ? TestData.Registration(token, index) : null,
+                    RouteId = route.Id, Department = "Computing", Semester = 2
                 }));
             }
 

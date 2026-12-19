@@ -103,7 +103,20 @@ h1, h2, h3 { letter-spacing: -.03em; }
 a { color: var(--portal-accent); }
 ::selection { background: var(--tx-amber); color: var(--tx-on-amber); }
 .icon { flex: none; }
-.validation-message { color: var(--tx-error); }
+.validation-summary:empty { display: none; }
+.validation-message {
+    display: block;
+    margin-top: .28rem;
+    color: var(--tx-error);
+    font-size: .82rem;
+    font-weight: 600;
+}
+.portal-form input[aria-invalid="true"],
+.portal-form select[aria-invalid="true"],
+.portal-form textarea[aria-invalid="true"] {
+    border-color: var(--tx-error);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tx-error) 18%, transparent);
+}
 
 .btn {
     display: inline-flex;

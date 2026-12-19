@@ -31,14 +31,16 @@
                 }
                 <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="portal-form">
                     <DataAnnotationsValidator />
-                    <ValidationSummary />
+                    <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
                     <div>
                         <label for="login-email">Email</label>
-                        <InputText id="login-email" type="email" autocomplete="username" @bind-Value="Input.Email" />
+                        <InputText id="login-email" type="email" required autocomplete="username" aria-describedby="login-email-error" @bind-Value="Input.Email" />
+                        <ValidationMessage For="() => Input.Email" id="login-email-error" role="alert" aria-live="polite" />
                     </div>
                     <div>
                         <label for="login-password">Password</label>
-                        <PasswordField Id="login-password" Name="Input.Password" />
+                        <PasswordField Id="login-password" Name="Input.Password" DescribedBy="login-password-error" />
+                        <ValidationMessage For="() => Input.Password" id="login-password-error" role="alert" aria-live="polite" />
                     </div>
                     <button class="btn btn-primary" type="submit">Sign in</button>
                 </EditForm>

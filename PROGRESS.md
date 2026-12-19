@@ -248,4 +248,7 @@
 - New and changed passwords now require at least 8 characters, uppercase, lowercase, a number and a special character. ASP.NET Core Identity and the view models enforce the same policy.
 - Updated administrator setup, public signup, profile editing and account-management validation paths, plus focused validation tests.
 - Release build passed with zero warnings/errors; focused validation tests passed (17), and the full suite passed with 127 passed and 22 environment-dependent database tests skipped.
+- Follow-up hardening now requires Pakistani local phone values in `03XXXXXXXXX` format, six-digit student registration numbers, and semesters from 1 through 8.
+- Added inline `ValidationMessage` feedback with live regions, field descriptions and invalid-field styling across signup, login, profile, password, student and driver forms.
+- The focused validation suite now has 26 passing tests; the full suite has 136 passed and 22 environment-dependent database tests skipped.
 

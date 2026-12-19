@@ -34,19 +34,20 @@ public sealed class AttendanceTests(WebApplicationFactory<Program> application) 
 
         try
         {
-            foreach (var (email, role, number, routeId) in new[]
+            foreach (var (email, role, number, routeId, index) in new[]
             {
-                (driverEmail, PortalRoles.Driver, $"A-{token}", route.Id),
-                (otherEmail, PortalRoles.Driver, $"B-{token}", route.Id),
-                (firstEmail, PortalRoles.Student, $"C-{token}", route.Id),
-                (secondEmail, PortalRoles.Student, $"D-{token}", route.Id),
-                (outsiderEmail, PortalRoles.Student, $"E-{token}", otherRoute.Id)
+                (driverEmail, PortalRoles.Driver, $"A-{token}", route.Id, 0),
+                (otherEmail, PortalRoles.Driver, $"B-{token}", route.Id, 1),
+                (firstEmail, PortalRoles.Student, $"C-{token}", route.Id, 2),
+                (secondEmail, PortalRoles.Student, $"D-{token}", route.Id, 3),
+                (outsiderEmail, PortalRoles.Student, $"E-{token}", otherRoute.Id, 4)
             })
             {
                 Assert.Empty(await provision.CreateAsync(new AccountInput
                 {
                     Role = role, FullName = "Boarding test user", Email = email, Password = $"Test!{Guid.NewGuid():N}9a",
-                    LicenseNumber = number, RegistrationNumber = number, RouteId = routeId, Department = "Computing", Semester = 3
+                    LicenseNumber = number, RegistrationNumber = role == PortalRoles.Student ? TestData.Registration(token, index) : null,
+                    RouteId = routeId, Department = "Computing", Semester = 3
                 }));
             }
 

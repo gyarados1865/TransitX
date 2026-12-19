@@ -12,7 +12,10 @@ public sealed class AlphabeticNameAttribute : ValidationAttribute
     {
         if (value is null) return ValidationResult.Success;
         var name = value.ToString()?.Trim();
-        if (string.IsNullOrWhiteSpace(name)) return ValidationResult.Success;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return new ValidationResult(ErrorMessage, [validationContext.MemberName!]);
+        }
 
         var letters = 0;
         foreach (var character in name)
@@ -39,13 +42,30 @@ public sealed class AlphabeticNameAttribute : ValidationAttribute
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class ElevenDigitPhoneAttribute : ValidationAttribute
 {
-    public ElevenDigitPhoneAttribute() => ErrorMessage = "Enter an 11-digit phone number.";
+    public ElevenDigitPhoneAttribute() => ErrorMessage = "Enter a Pakistani phone number in the format 03XXXXXXXXX.";
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
         if (value is null || string.IsNullOrWhiteSpace(value.ToString())) return ValidationResult.Success;
         var phone = value.ToString()!.Trim();
-        return phone.Length == 11 && phone.All(character => character is >= '0' and <= '9')
+        return phone.Length == 11 && phone[0] == '0' && phone[1] == '3' &&
+            phone.All(character => character is >= '0' and <= '9')
+            ? ValidationResult.Success
+            : new ValidationResult(ErrorMessage, [validationContext.MemberName!]);
+    }
+}
+
+/// <summary>Validates the six-digit student registration number used by the portal.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
+public sealed class SixDigitRegistrationNumberAttribute : ValidationAttribute
+{
+    public SixDigitRegistrationNumberAttribute() => ErrorMessage = "Enter a 6-digit registration number.";
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+    {
+        if (value is null || string.IsNullOrWhiteSpace(value.ToString())) return ValidationResult.Success;
+        var number = value.ToString()!.Trim();
+        return number.Length == 6 && number.All(character => character is >= '0' and <= '9')
             ? ValidationResult.Success
             : new ValidationResult(ErrorMessage, [validationContext.MemberName!]);
     }

@@ -13,12 +13,13 @@ public sealed class AccountInput : ContactInput, IValidatableObject
     [StringLength(50)]
     public string? LicenseNumber { get; set; }
 
-    [StringLength(40)]
+    [SixDigitRegistrationNumber]
     public string? RegistrationNumber { get; set; }
 
     [StringLength(100)]
     public string? Department { get; set; }
 
+    [Range(1, 8, ErrorMessage = "Enter a semester from 1 to 8.")]
     public int Semester { get; set; }
     public int RouteId { get; set; }
 
@@ -41,9 +42,9 @@ public sealed class AccountInput : ContactInput, IValidatableObject
             {
                 yield return new ValidationResult("Enter a department.", [nameof(Department)]);
             }
-            if (Semester < 1)
+            if (Semester is < 1 or > 8)
             {
-                yield return new ValidationResult("Enter a positive semester number.", [nameof(Semester)]);
+                yield return new ValidationResult("Enter a semester from 1 to 8.", [nameof(Semester)]);
             }
             if (RouteId < 1)
             {

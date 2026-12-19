@@ -5,15 +5,15 @@
     <h2 id="student-editor-heading">Student details</h2>
     <EditForm Model="Model" OnValidSubmit="() => Saved.InvokeAsync()" class="portal-form">
         <DataAnnotationsValidator />
-        <ValidationSummary />
+        <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
         <fieldset disabled="@Saving">
             <div class="editor-grid">
-                <div><label for="edit-student-name">Full name</label><InputText id="edit-student-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" @bind-Value="Model.FullName" /></div>
-                <div><label for="edit-student-email">Email</label><InputText id="edit-student-email" type="email" @bind-Value="Model.Email" /></div>
-                <div><label for="edit-student-phone">Phone</label><InputText id="edit-student-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" @bind-Value="Model.Phone" /></div>
-                <div><label for="edit-student-registration">Registration number</label><InputText id="edit-student-registration" @bind-Value="Model.RegistrationNumber" /></div>
-                <div><label for="edit-student-department">Department</label><InputText id="edit-student-department" @bind-Value="Model.Department" /></div>
-                <div><label for="edit-student-semester">Semester</label><InputNumber id="edit-student-semester" min="1" @bind-Value="Model.Semester" /></div>
+                <div><label for="edit-student-name">Full name</label><InputText id="edit-student-name" required minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" aria-describedby="edit-student-name-error" @bind-Value="Model.FullName" /><ValidationMessage For="() => Model.FullName" id="edit-student-name-error" role="alert" aria-live="polite" /></div>
+                <div><label for="edit-student-email">Email</label><InputText id="edit-student-email" type="email" required aria-describedby="edit-student-email-error" @bind-Value="Model.Email" /><ValidationMessage For="() => Model.Email" id="edit-student-email-error" role="alert" aria-live="polite" /></div>
+                <div><label for="edit-student-phone">Phone</label><InputText id="edit-student-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="03[0-9]{9}" aria-describedby="edit-student-phone-error" @bind-Value="Model.Phone" /><ValidationMessage For="() => Model.Phone" id="edit-student-phone-error" role="alert" aria-live="polite" /></div>
+                <div><label for="edit-student-registration">Registration number</label><InputText id="edit-student-registration" required minlength="6" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" aria-describedby="edit-student-registration-error" @bind-Value="Model.RegistrationNumber" /><ValidationMessage For="() => Model.RegistrationNumber" id="edit-student-registration-error" role="alert" aria-live="polite" /></div>
+                <div><label for="edit-student-department">Department</label><InputText id="edit-student-department" required aria-describedby="edit-student-department-error" @bind-Value="Model.Department" /><ValidationMessage For="() => Model.Department" id="edit-student-department-error" role="alert" aria-live="polite" /></div>
+                <div><label for="edit-student-semester">Semester</label><InputNumber id="edit-student-semester" min="1" max="8" required aria-describedby="edit-student-semester-error" @bind-Value="Model.Semester" /><ValidationMessage For="() => Model.Semester" id="edit-student-semester-error" role="alert" aria-live="polite" /></div>
                 <div><label for="edit-student-route">Route</label>
                     <InputSelect id="edit-student-route" @bind-Value="Model.RouteId">
                         @foreach (var route in Routes.Where(route => route.IsActive || route.Id == Model.RouteId))
@@ -21,6 +21,7 @@
                             <option value="@route.Id">@route.Name</option>
                         }
                     </InputSelect>
+                    <ValidationMessage For="() => Model.RouteId" id="edit-student-route-error" role="alert" aria-live="polite" />
                 </div>
             </div>
             <div class="editor-actions">

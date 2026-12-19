@@ -17,6 +17,7 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
         await using var session = await AdminTestSession.CreateAsync(application.Services);
         var db = session.Database;
         var token = Guid.NewGuid().ToString("N");
+        var registration = TestData.Registration(token);
         var route = new TransportRoute { RouteName = $"Dashboard route {token}", StartPoint = "Campus", EndPoint = "Station" };
         var bus = new Bus { RegistrationNumber = token, Model = "Dashboard test bus", Capacity = 32 };
         db.AddRange(route, bus);
@@ -35,7 +36,7 @@ public sealed class RoleDashboardTests(WebApplicationFactory<Program> applicatio
             Assert.Empty(await provisioning.CreateAsync(new AccountInput
             {
                 Role = PortalRoles.Student, FullName = "Dashboard test student", Email = studentEmail,
-                Password = $"Test!{Guid.NewGuid():N}9a", RegistrationNumber = token, Department = "Computing", Semester = 4, RouteId = route.Id
+                Password = $"Test!{Guid.NewGuid():N}9a", RegistrationNumber = registration, Department = "Computing", Semester = 4, RouteId = route.Id
             }));
             var driver = await db.Drivers.AsNoTracking().Include(item => item.User).SingleAsync(item => item.User.Email == driverEmail);
             var student = await db.Students.AsNoTracking().Include(item => item.User).SingleAsync(item => item.User.Email == studentEmail);

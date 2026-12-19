@@ -38,27 +38,35 @@
                 }
                 <EditForm Model="Input" FormName="registration" OnValidSubmit="SubmitAsync" class="portal-form">
                     <DataAnnotationsValidator />
-                    <ValidationSummary />
+                    <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
                     <label for="signup-name">Full name</label>
-                    <InputText id="signup-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name" @bind-Value="Input.FullName" />
+                    <InputText id="signup-name" required minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name"
+                               aria-describedby="signup-name-help signup-name-error" @bind-Value="Input.FullName" />
                     <p class="signup-field-help">Letters and spaces only; minimum 3 letters.</p>
+                    <ValidationMessage For="() => Input.FullName" id="signup-name-error" role="alert" aria-live="polite" />
                     <div class="signup-fields">
                         <div><label for="signup-email">Email</label>
-                            <InputText id="signup-email" type="email" autocomplete="email" @bind-Value="Input.Email" /></div>
+                            <InputText id="signup-email" type="email" required autocomplete="email" aria-describedby="signup-email-error" @bind-Value="Input.Email" />
+                            <ValidationMessage For="() => Input.Email" id="signup-email-error" role="alert" aria-live="polite" /></div>
                         <div><label for="signup-phone">Phone (optional)</label>
                             <InputText id="signup-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11"
-                                       pattern="[0-9]{11}" autocomplete="tel" aria-describedby="signup-phone-help" @bind-Value="Input.Phone" />
-                            <p id="signup-phone-help" class="signup-field-help">If provided, enter exactly 11 digits.</p></div>
+                                       pattern="03[0-9]{9}" autocomplete="tel" aria-describedby="signup-phone-help signup-phone-error" @bind-Value="Input.Phone" />
+                            <ValidationMessage For="() => Input.Phone" id="signup-phone-error" role="alert" aria-live="polite" />
+                            <p id="signup-phone-help" class="signup-field-help">If provided, enter 03XXXXXXXXX (11 digits).</p></div>
                     </div>
                     @if (portal.Role == PortalRoles.Student)
                     {
                         <label for="signup-registration">Student registration number</label>
-                        <InputText id="signup-registration" required @bind-Value="Input.RegistrationNumber" />
+                        <InputText id="signup-registration" required minlength="6" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
+                                   aria-describedby="signup-registration-error" @bind-Value="Input.RegistrationNumber" />
+                        <ValidationMessage For="() => Input.RegistrationNumber" id="signup-registration-error" role="alert" aria-live="polite" />
                         <div class="signup-fields">
                             <div><label for="signup-department">Department</label>
-                                <InputText id="signup-department" required @bind-Value="Input.Department" /></div>
+                                <InputText id="signup-department" required aria-describedby="signup-department-error" @bind-Value="Input.Department" />
+                                <ValidationMessage For="() => Input.Department" id="signup-department-error" role="alert" aria-live="polite" /></div>
                             <div><label for="signup-semester">Semester</label>
-                                <InputNumber id="signup-semester" min="1" required @bind-Value="Input.Semester" /></div>
+                                <InputNumber id="signup-semester" min="1" max="8" required aria-describedby="signup-semester-error" @bind-Value="Input.Semester" />
+                                <ValidationMessage For="() => Input.Semester" id="signup-semester-error" role="alert" aria-live="polite" /></div>
                         </div>
                         <fieldset class="home-picker-field" data-home-field>
                             <legend>Your home</legend>
@@ -82,15 +90,18 @@
                     else
                     {
                         <label for="signup-license">Driver license number</label>
-                        <InputText id="signup-license" required @bind-Value="Input.LicenseNumber" />
+                        <InputText id="signup-license" required aria-describedby="signup-license-error" @bind-Value="Input.LicenseNumber" />
+                        <ValidationMessage For="() => Input.LicenseNumber" id="signup-license-error" role="alert" aria-live="polite" />
                     }
                     <label for="signup-password">Password</label>
                     <PasswordField Id="signup-password" Name="Input.Password" Autocomplete="new-password" MinLength="8"
                                    Pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,128}"
-                                   DescribedBy="signup-password-rules" />
+                                   DescribedBy="signup-password-rules signup-password-error" />
                     <p id="signup-password-rules" class="signup-field-help">At least 8 characters, including uppercase, lowercase, a number and a special character.</p>
+                    <ValidationMessage For="() => Input.Password" id="signup-password-error" role="alert" aria-live="polite" />
                     <label for="signup-confirm">Confirm password</label>
-                    <PasswordField Id="signup-confirm" Name="Input.ConfirmPassword" Autocomplete="new-password" />
+                    <PasswordField Id="signup-confirm" Name="Input.ConfirmPassword" Autocomplete="new-password" DescribedBy="signup-confirm-error" />
+                    <ValidationMessage For="() => Input.ConfirmPassword" id="signup-confirm-error" role="alert" aria-live="polite" />
                     <button class="btn btn-primary" type="submit">Submit for approval</button>
                 </EditForm>
                 <p class="entry-help">Already approved? <a href="@portal.SignInPath">Sign in to the @portal.Name portal</a></p>

@@ -144,6 +144,8 @@
 - Added shared validation for alphabetic names (minimum three letters), 11-digit phone numbers and strong passwords.
 - Passwords now require at least 8 characters with uppercase, lowercase, a number and a special character across signup, account creation and password changes.
 - Added matching HTML input hints and focused validation tests.
+- Restricted local phone values to `03XXXXXXXXX`, student registration numbers to six digits, and semester values to 1–8.
+- Added inline accessible validation messages, live regions, field descriptions and invalid-input styling across account forms.
 
 ## Portal redesign
 

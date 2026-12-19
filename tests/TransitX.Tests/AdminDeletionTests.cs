@@ -31,17 +31,18 @@ public sealed class AdminDeletionTests(WebApplicationFactory<Program> applicatio
 
         try
         {
-            foreach (var (email, role, number) in new[]
+            foreach (var (email, role, number, index) in new[]
             {
-                (leavingEmail, PortalRoles.Driver, $"DL-{token}"),
-                (waitingEmail, PortalRoles.Driver, $"DW-{token}"),
-                (studentEmail, PortalRoles.Student, $"DS-{token}")
+                (leavingEmail, PortalRoles.Driver, $"DL-{token}", 0),
+                (waitingEmail, PortalRoles.Driver, $"DW-{token}", 1),
+                (studentEmail, PortalRoles.Student, $"DS-{token}", 2)
             })
             {
                 Assert.Empty(await provisioning.CreateAsync(new AccountInput
                 {
                     Role = role, FullName = "Deletion test user", Email = email, Password = $"Test!{Guid.NewGuid():N}9a",
-                    LicenseNumber = number, RegistrationNumber = number, RouteId = otherRoute.Id, Department = "Computing", Semester = 4
+                    LicenseNumber = number, RegistrationNumber = role == PortalRoles.Student ? TestData.Registration(token, index) : null,
+                    RouteId = otherRoute.Id, Department = "Computing", Semester = 4
                 }));
             }
 

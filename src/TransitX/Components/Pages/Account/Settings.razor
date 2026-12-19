@@ -73,19 +73,22 @@
             <OperationFeedback Errors="PasswordErrors" />
             <EditForm Model="PasswordForm" FormName="settings-password" OnValidSubmit="ChangePasswordAsync" class="portal-form">
                 <DataAnnotationsValidator />
-                <ValidationSummary />
+                <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
                 <label for="settings-current-password">Current password</label>
-                <PasswordField Id="settings-current-password" Name="PasswordForm.Current" />
+                <PasswordField Id="settings-current-password" Name="PasswordForm.Current" DescribedBy="settings-current-password-error" />
+                <ValidationMessage For="() => PasswordForm!.Current" id="settings-current-password-error" role="alert" aria-live="polite" />
                 <div class="editor-grid">
                     <div>
                         <label for="settings-new-password">New password</label>
                         <PasswordField Id="settings-new-password" Name="PasswordForm.New" Autocomplete="new-password" MinLength="8"
                                        Pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,128}"
-                                       DescribedBy="settings-password-rules" />
+                                       DescribedBy="settings-password-rules settings-new-password-error" />
+                        <ValidationMessage For="() => PasswordForm!.New" id="settings-new-password-error" role="alert" aria-live="polite" />
                     </div>
                     <div>
                         <label for="settings-confirm-password">Confirm new password</label>
-                        <PasswordField Id="settings-confirm-password" Name="PasswordForm.Confirm" Autocomplete="new-password" />
+                        <PasswordField Id="settings-confirm-password" Name="PasswordForm.Confirm" Autocomplete="new-password" DescribedBy="settings-confirm-password-error" />
+                        <ValidationMessage For="() => PasswordForm!.Confirm" id="settings-confirm-password-error" role="alert" aria-live="polite" />
                     </div>
                 </div>
                 <p id="settings-password-rules" class="signup-field-help">At least 8 characters, including uppercase, lowercase, a number and a special character.</p>

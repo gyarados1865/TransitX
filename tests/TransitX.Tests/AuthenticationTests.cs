@@ -290,7 +290,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
                 FullName = "Temporary student",
                 Email = studentEmail,
                 Password = password,
-                RegistrationNumber = fixture,
+                RegistrationNumber = TestData.Registration(fixture),
                 Phone = "03001234567",
                 Department = "Computer Science",
                 Semester = 4,
@@ -411,6 +411,7 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         var campus = application.Services.GetRequiredService<IOptions<CampusOptions>>();
         var service = new RegistrationService(admin.Access, admin.Scopes, campus);
         var tag = Guid.NewGuid().ToString("N");
+        var registration = TestData.Registration(tag);
         // A home a little way from campus, with the test route's only stop on the same spot so it is the nearest stop.
         var home = (Latitude: Math.Round(campus.Value.Latitude + 0.0123457, 6), Longitude: Math.Round(campus.Value.Longitude + 0.0098765, 6));
         var studentEmail = $"signup-student-{tag}@example.test";
@@ -428,17 +429,17 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
         try
         {
             // Students must pin a home within the service area.
-            using var homeless = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, null);
+            using var homeless = await PostSignupAsync(studentClient, "student", studentEmail, password, registration, null);
             Assert.Equal(HttpStatusCode.OK, homeless.StatusCode);
             Assert.Contains("Pin your home on the map", await homeless.Content.ReadAsStringAsync());
-            using var faraway = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, (24.86, 67.01));
+            using var faraway = await PostSignupAsync(studentClient, "student", studentEmail, password, registration, (24.86, 67.01));
             Assert.Contains("Choose a point within", await faraway.Content.ReadAsStringAsync());
             Assert.False(await db.Users.AnyAsync(user => user.Email == studentEmail));
 
-            using var studentSignup = await PostSignupAsync(studentClient, "student", studentEmail, password, tag, home);
+            using var studentSignup = await PostSignupAsync(studentClient, "student", studentEmail, password, registration, home);
             Assert.Equal(HttpStatusCode.Redirect, studentSignup.StatusCode);
             Assert.EndsWith("/signup/student/submitted", studentSignup.Headers.Location!.OriginalString);
-            using var repeated = await PostSignupAsync(studentClient, "student", studentEmail, password + "!", tag, home);
+            using var repeated = await PostSignupAsync(studentClient, "student", studentEmail, password + "!", registration, home);
             Assert.Equal(studentSignup.Headers.Location, repeated.Headers.Location);
 
             var studentRequest = await FindRequestAsync(studentEmail);
@@ -549,11 +550,11 @@ public sealed class AuthenticationTests : IClassFixture<WebApplicationFactory<Pr
             new("Input.HomeLongitude", home?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
             new("__RequestVerificationToken", HiddenInput(form, "__RequestVerificationToken")),
             new("_handler", HiddenInput(form, "_handler")),
-            new("Input.FullName", $"Test Applicant {identifier}"),
+            new("Input.FullName", "Test Applicant"),
             new("Input.Email", email),
             new("Input.Password", password),
             new("Input.ConfirmPassword", password),
-            new("Input.RegistrationNumber", identifier),
+            new("Input.RegistrationNumber", role == "student" ? identifier : ""),
             new("Input.Semester", "3"),
             new("Input.Department", "Computing"),
             new("Input.LicenseNumber", identifier)

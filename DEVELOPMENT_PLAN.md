@@ -8,6 +8,8 @@ The signup update adds separate Student and Driver forms, an administrator revie
 
 The account-validation update hardens all account/profile input paths with shared name, phone and password rules, keeping browser hints and server-side validation consistent.
 
+Its follow-up validation pass adds the local phone prefix, six-digit registration-number and semester-range rules, plus inline screen-reader-friendly field errors.
+
 Later post-delivery updates, each built, tested against Supabase, checked in the browser and pushed as its own commit:
 
 | Update | Work | Verification |

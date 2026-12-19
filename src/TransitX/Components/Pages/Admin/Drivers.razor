@@ -18,13 +18,13 @@
             <h2>Driver details</h2>
             <EditForm Model="Editor" OnValidSubmit="SaveAsync" class="portal-form" @key="Editor.Id">
                 <DataAnnotationsValidator />
-                <ValidationSummary />
+                <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
                 <fieldset disabled="@Busy">
                     <div class="editor-grid">
-                        <div><label for="driver-name">Full name</label><InputText id="driver-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" @bind-Value="Editor.FullName" /></div>
-                        <div><label for="driver-email">Email</label><InputText id="driver-email" type="email" @bind-Value="Editor.Email" /></div>
-                        <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" @bind-Value="Editor.Phone" /></div>
-                        <div><label for="driver-license">License number</label><InputText id="driver-license" @bind-Value="Editor.LicenseNumber" /></div>
+                        <div><label for="driver-name">Full name</label><InputText id="driver-name" required minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" aria-describedby="driver-name-error" @bind-Value="Editor.FullName" /><ValidationMessage For="() => Editor.FullName" id="driver-name-error" role="alert" aria-live="polite" /></div>
+                        <div><label for="driver-email">Email</label><InputText id="driver-email" type="email" required aria-describedby="driver-email-error" @bind-Value="Editor.Email" /><ValidationMessage For="() => Editor.Email" id="driver-email-error" role="alert" aria-live="polite" /></div>
+                        <div><label for="driver-phone">Phone</label><InputText id="driver-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="03[0-9]{9}" aria-describedby="driver-phone-error" @bind-Value="Editor.Phone" /><ValidationMessage For="() => Editor.Phone" id="driver-phone-error" role="alert" aria-live="polite" /></div>
+                        <div><label for="driver-license">License number</label><InputText id="driver-license" required aria-describedby="driver-license-error" @bind-Value="Editor.LicenseNumber" /><ValidationMessage For="() => Editor.LicenseNumber" id="driver-license-error" role="alert" aria-live="polite" /></div>
                         <div>
                             <label for="driver-bus">Bus</label>
                             <InputSelect id="driver-bus" @bind-Value="Editor.BusId" aria-describedby="driver-bus-help">

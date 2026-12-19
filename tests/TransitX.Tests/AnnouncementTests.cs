@@ -116,7 +116,8 @@ public sealed class AnnouncementTests(WebApplicationFactory<Program> application
                 Assert.Empty(await provision.CreateAsync(new AccountInput
                 {
                     Role = isDriver ? PortalRoles.Driver : PortalRoles.Student, FullName = $"Notice member {index}", Email = emails[index],
-                    Password = $"Test!{Guid.NewGuid():N}9a", LicenseNumber = $"N{index}-{token}", RegistrationNumber = $"N{index}-{token}",
+                    Password = $"Test!{Guid.NewGuid():N}9a", LicenseNumber = $"N{index}-{token}",
+                    RegistrationNumber = isDriver ? null : TestData.Registration(token, index),
                     RouteId = index == 1 ? routeB.Id : routeA.Id, Department = "Computing", Semester = 2
                 }));
             }

@@ -14,12 +14,13 @@ public sealed class RegistrationInput : ContactInput
     [StringLength(50)]
     public string? LicenseNumber { get; set; }
 
-    [StringLength(40)]
+    [SixDigitRegistrationNumber]
     public string? RegistrationNumber { get; set; }
 
     [StringLength(100)]
     public string? Department { get; set; }
 
+    [Range(1, 8, ErrorMessage = "Enter a semester from 1 to 8.")]
     public int? Semester { get; set; }
 
     /// <summary>A student's home pin, chosen on the signup map. Approval gives them the nearest stop to it.</summary>
@@ -29,7 +30,7 @@ public sealed class RegistrationInput : ContactInput
     public bool HasProfileFor(string role) => role switch
     {
         PortalRoles.Student => !string.IsNullOrWhiteSpace(RegistrationNumber) &&
-                               !string.IsNullOrWhiteSpace(Department) && Semester is > 0,
+                               !string.IsNullOrWhiteSpace(Department) && Semester is >= 1 and <= 8,
         PortalRoles.Driver => !string.IsNullOrWhiteSpace(LicenseNumber),
         _ => false
     };

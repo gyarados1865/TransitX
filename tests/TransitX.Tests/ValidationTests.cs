@@ -26,6 +26,7 @@ public sealed class ValidationTests
     [InlineData("030012345678", false)]
     [InlineData("0300 1234567", false)]
     [InlineData("+923001234567", false)]
+    [InlineData("04001234567", false)]
     public void PhoneMustBeExactlyElevenDigitsWhenProvided(string? value, bool expected)
     {
         var input = new RegistrationInput { FullName = "Ali Khan", Email = "valid@example.test", Phone = value, Password = "Strong1!" };
@@ -44,6 +45,38 @@ public sealed class ValidationTests
     {
         var input = new RegistrationInput { FullName = "Ali Khan", Email = "valid@example.test", Password = value };
         var errors = Validate(input).Where(error => error.MemberNames.Contains(nameof(RegistrationInput.Password))).ToArray();
+        Assert.Equal(expected, errors.Length == 0);
+    }
+
+    [Theory]
+    [InlineData("123456", true)]
+    [InlineData("12345", false)]
+    [InlineData("1234567", false)]
+    [InlineData("12A456", false)]
+    public void RegistrationNumberMustBeSixDigits(string value, bool expected)
+    {
+        var input = new StudentInput
+        {
+            FullName = "Ali Khan", Email = "valid@example.test", RegistrationNumber = value,
+            Department = "Computing", Semester = 4, RouteId = 1
+        };
+        var errors = Validate(input).Where(error => error.MemberNames.Contains(nameof(StudentInput.RegistrationNumber))).ToArray();
+        Assert.Equal(expected, errors.Length == 0);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(8, true)]
+    [InlineData(0, false)]
+    [InlineData(9, false)]
+    public void SemesterMustBeBetweenOneAndEight(int value, bool expected)
+    {
+        var input = new StudentInput
+        {
+            FullName = "Ali Khan", Email = "valid@example.test", RegistrationNumber = "123456",
+            Department = "Computing", Semester = value, RouteId = 1
+        };
+        var errors = Validate(input).Where(error => error.MemberNames.Contains(nameof(StudentInput.Semester))).ToArray();
         Assert.Equal(expected, errors.Length == 0);
     }
 

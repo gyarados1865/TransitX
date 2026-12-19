@@ -77,15 +77,17 @@
                     <OperationFeedback Errors="DetailErrors" />
                     <EditForm Model="Details" FormName="profile-details" OnValidSubmit="SaveDetailsAsync" class="portal-form">
                         <DataAnnotationsValidator />
-                        <ValidationSummary />
+                        <div class="validation-summary" role="alert" aria-live="polite"><ValidationSummary /></div>
                         <div class="editor-grid">
                             <div>
                                 <label for="profile-full-name">Full name</label>
-                                <InputText id="profile-full-name" minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name" @bind-Value="Details!.FullName" />
+                                <InputText id="profile-full-name" required minlength="3" pattern="[A-Za-z]+(?: [A-Za-z]+)*" autocomplete="name" aria-describedby="profile-full-name-error" @bind-Value="Details!.FullName" />
+                                <ValidationMessage For="() => Details!.FullName" id="profile-full-name-error" role="alert" aria-live="polite" />
                             </div>
                             <div>
                                 <label for="profile-phone">Phone (optional)</label>
-                                <InputText id="profile-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="[0-9]{11}" autocomplete="tel" @bind-Value="Details!.Phone" />
+                                <InputText id="profile-phone" type="tel" inputmode="numeric" minlength="11" maxlength="11" pattern="03[0-9]{9}" autocomplete="tel" aria-describedby="profile-phone-error" @bind-Value="Details!.Phone" />
+                                <ValidationMessage For="() => Details!.Phone" id="profile-phone-error" role="alert" aria-live="polite" />
                             </div>
                         </div>
                         <button class="btn btn-primary" type="submit">Save details</button>
